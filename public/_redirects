@@ -1,0 +1,10 @@
+# Single-page site. Pages Functions (/api/*) are evaluated before static routing,
+# so these rules only ever catch document requests — which keeps shared deep
+# links like /#pricing and /privacy working on a cold load.
+
+# Real, linkable legal URLs (rendered client-side by src/App.tsx).
+/privacy  /index.html  200
+/terms    /index.html  200
+
+# SPA fallback. Keep last.
+/*  /index.html  200

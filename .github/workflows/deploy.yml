@@ -1,0 +1,72 @@
+name: Deploy to Cloudflare Pages
+
+# Deploys production from `main` only. Feature branches are covered by CI.
+#
+# The deploy step runs `wrangler pages deploy dist` from the REPOSITORY ROOT on
+# purpose: Wrangler resolves Pages Functions from ./functions relative to the
+# working directory. Deploying with a different CWD (or relying on api/) uploads
+# static assets with no Functions, and /api/route-to-whatsapp then falls through
+# _redirects to index.html — the lead form breaks with no error anywhere.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck, lint, test
+        run: npm run typecheck && npm run lint && npm run test
+
+      # `build` is `tsc --noEmit && vite build`, so a type error fails the deploy.
+      - name: Build
+        run: npm run build
+
+      - name: Verify Functions directory is present
+        run: |
+          set -euo pipefail
+          test -f functions/api/route-to-whatsapp.ts
+          test -f dist/index.html
+
+      - name: Check Cloudflare credentials
+        id: creds
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "${CF_TOKEN}" ] && [ -n "${CF_ACCOUNT}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping deploy — add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to repository secrets."
+          fi
+
+      - name: Deploy
+        if: steps.creds.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Run from the repo root so Wrangler finds ./functions.
+          command: pages deploy dist --project-name=kairven

@@ -1,0 +1,64 @@
+name: CI
+
+# Runs on every branch and every PR. Before this existed, the repo's only test
+# was silently broken and nothing noticed.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck · Lint · Test · Build · Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Smoke bundle
+        run: npm run smoke:bundle
+
+      - name: Smoke test
+        run: npm run smoke
+
+      - name: Assert deploy artefacts exist
+        # A Cloudflare Pages deploy without `functions/` silently ships a site
+        # whose API route 404s. Prove the pieces are in the build output.
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -f dist/_headers
+          test -f dist/_redirects
+          test -f dist/og-image.jpg
+          test -f functions/api/route-to-whatsapp.ts
+          grep -q 'application/ld+json' dist/index.html
+          echo "deploy artefacts OK"

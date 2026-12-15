@@ -1,0 +1,59 @@
+# Cloudflare Pages headers.
+#
+# ORDER MATTERS: rules are applied top to bottom and a later rule overrides an
+# earlier one for the same header. The catch-all security block is therefore
+# first, and the cache rules that must win (.woff2, /assets) come after it.
+#
+# The previous version scoped every security header to "/" and "/index.html"
+# only. Because _redirects serves index.html for every unknown path, any deep
+# link (/privacy, a campaign URL, a typo) was served with no CSP, no HSTS and no
+# nosniff at all.
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
+  Cache-Control: max-age=0, must-revalidate
+
+# 'unsafe-inline' in script-src covers the JSON-LD block that vite.schema-plugin
+# injects into index.html, and in style-src covers the inline style attributes
+# Tailwind/CSS-variable usage relies on. There is no user-generated HTML rendered
+# by this app and no third-party script, so the practical XSS surface is small.
+# To remove 'unsafe-inline' from script-src, emit a sha256 hash of the JSON-LD in
+# place of the directive (see README → Security headers).
+
+# Hashed assets are immutable — cache for a year and never revalidate.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Fonts are served from stable (unhashed) filenames. If a file's contents change,
+# rename it, or clients will keep the cached copy for a year.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
+*.svg
+  Cache-Control: public, max-age=604800
+
+/og-image.jpg
+  Cache-Control: public, max-age=604800
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800
+
+# index.html must NOT be cached, or a deploy won't propagate until users
+# hard-refresh.
+/index.html
+  Cache-Control: max-age=0, must-revalidate
+
+# NOTE: _headers does not apply to Pages Function responses. The API route sets
+# its own cache-control: no-store and x-request-id on the Response object.
+/api/*
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
