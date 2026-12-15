@@ -103,7 +103,7 @@ export function SandboxDemo() {
         <div className="grid items-start gap-12 lg:grid-cols-[1fr_minmax(0,420px)] lg:gap-16">
           <div>
             <SectionHeading
-              index="02"
+              index="04"
               label="Live sandbox"
               title={
                 <>

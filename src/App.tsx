@@ -5,6 +5,7 @@ import {Navbar} from './components/Navbar'
 import {Hero} from './components/Hero'
 import {TrustStrip} from './components/TrustStrip'
 import {SignalSystem} from './components/SignalSystem'
+import {Verticals} from './components/Verticals'
 import {SandboxDemo} from './components/SandboxDemo'
 import {AuditModal} from './components/AuditModal'
 import {ScrollProgress} from './components/ScrollProgress'
@@ -12,6 +13,9 @@ import {Faq} from './components/Faq'
 
 // Below-the-fold sections are code-split: none of this is needed for first
 // paint, and keeping it out of the initial bundle is most of the LCP win.
+const OpsConsole = lazy(() =>
+  import('./components/OpsConsole').then((m) => ({default: m.OpsConsole})),
+)
 const Architecture = lazy(() =>
   import('./components/Architecture').then((m) => ({default: m.Architecture})),
 )
@@ -93,7 +97,15 @@ export default function App() {
       <main id="main" tabIndex={-1}>
         <Hero />
         <TrustStrip />
+
+        {/* Self-selection first: a visitor who finds their own week described
+            reads the rest of the page differently. */}
+        <Verticals />
         <SignalSystem />
+
+        <Suspense fallback={<SectionFallback height="90vh" />}>
+          <OpsConsole />
+        </Suspense>
 
         <Suspense fallback={<SectionFallback />}>
           <SandboxDemo />

@@ -351,3 +351,60 @@ describe('notifyOwner (Meta Cloud API)', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('diagnostic scorecard payload', () => {
+  const base = {name: 'Sameer Khan', business: 'Meridian Dental', painPoint: 'After-hours leads go cold', source: 'vertical:clinic'}
+
+  it('keeps a valid score and answer summary', () => {
+    const input = sanitize({...base, score: 62, answers: 'after_hours:later, booking:manual'})
+    expect(input?.score).toBe(62)
+    expect(input?.answers).toBe('after_hours:later, booking:manual')
+  })
+
+  it('clamps and rounds a score instead of rejecting the lead', () => {
+    expect(sanitize({...base, score: 250})?.score).toBe(100)
+    expect(sanitize({...base, score: -40})?.score).toBe(0)
+    expect(sanitize({...base, score: 66.7})?.score).toBe(67)
+  })
+
+  it('drops a non-numeric score without failing the request', () => {
+    const input = sanitize({...base, score: 'high'})
+    expect(input).not.toBeNull()
+    expect(input?.score).toBeUndefined()
+  })
+
+  it('drops an answer summary containing markup or newlines', () => {
+    const input = sanitize({...base, answers: '<script>alert(1)</script>'})
+    expect(input?.answers).toBeUndefined()
+  })
+
+  it('caps an over-long answer summary', () => {
+    const input = sanitize({...base, answers: 'a:'.repeat(200)})
+    expect((input?.answers ?? '').length).toBeLessThanOrEqual(160)
+  })
+
+  it('includes the score and answers in the WhatsApp message', () => {
+    const input = sanitize({...base, score: 62, answers: 'after_hours:later, booking:manual'})
+    const message = buildMessage(input!)
+    expect(message).toContain('Leak score: 62/100 (self-reported)')
+    expect(message).toContain('Answers: after_hours:later, booking:manual')
+    expect(message).toContain('Source: vertical:clinic')
+  })
+
+  it('omits both lines when the visitor skipped the scorecard', () => {
+    const message = buildMessage(sanitize(base)!)
+    expect(message).not.toContain('Leak score:')
+    expect(message).not.toContain('Answers:')
+  })
+
+  it('still routes a scored payload end to end', async () => {
+    const res = await handleAuditPost(
+      makeRequest({body: {...base, score: 80, answers: 'after_hours:morning, booking:manual'}}),
+      {KAIRVEN_WHATSAPP_NUMBER: '917398948772'} as never,
+    )
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {redirect: string}
+    const decoded = decodeURIComponent(body.redirect)
+    expect(decoded).toContain('Leak score: 80/100')
+  })
+})

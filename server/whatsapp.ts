@@ -41,6 +41,7 @@ const LIMITS = {
   business: {max: 120, min: 2},
   painPoint: {max: 600, min: 3},
   source: {max: 48, min: 0},
+  answers: {max: 160, min: 0},
 } as const
 
 /** 8 KB is generous for three short fields and keeps JSON parsing cheap. */
@@ -55,6 +56,10 @@ export type AuditInput = {
   business: string
   painPoint: string
   source: string
+  /** 0-100 leak score from the four diagnostic answers, when the visitor ran them. */
+  score?: number
+  /** Compact answer summary, e.g. `after_hours:later, booking:manual, …`. */
+  answers?: string
 }
 
 const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
@@ -104,7 +109,22 @@ export function sanitize(input: unknown): AuditInput | null {
   if (business.length < LIMITS.business.min) return null
   if (painPoint.length < LIMITS.painPoint.min) return null
 
-  return {name, business, painPoint, source: cleanSource(raw.source)}
+  // Optional diagnostic context. Absent or malformed values are dropped rather
+  // than rejected — the scorecard is a bonus, never a requirement to reach us.
+  const scoreNum = typeof raw.score === 'number' ? raw.score : Number(raw.score)
+  const score = Number.isFinite(scoreNum) ? Math.min(100, Math.max(0, Math.round(scoreNum))) : undefined
+
+  const answersRaw = clean(raw.answers, LIMITS.answers.max)
+  const answers = /^[a-z0-9_:,\s]+$/i.test(answersRaw) ? answersRaw : ''
+
+  return {
+    name,
+    business,
+    painPoint,
+    source: cleanSource(raw.source),
+    ...(score === undefined ? {} : {score}),
+    ...(answers ? {answers} : {}),
+  }
 }
 
 /** Digits only: the value is embedded in a wa.me URL path. */
@@ -113,13 +133,16 @@ export function normaliseNumber(value: string | undefined): string {
 }
 
 export function buildMessage(input: AuditInput): string {
-  return [
+  const lines = [
     'New audit request',
     `Source: ${input.source}`,
     `Name: ${input.name}`,
     `Business: ${input.business}`,
     `Biggest leak: ${input.painPoint}`,
-  ].join('\n')
+  ]
+  if (input.score !== undefined) lines.push(`Leak score: ${input.score}/100 (self-reported)`)
+  if (input.answers) lines.push(`Answers: ${input.answers}`)
+  return lines.join('\n')
 }
 
 export function buildWaLink(number: string, input: AuditInput): string {
@@ -289,6 +312,8 @@ export async function notifyOwner(
       language: {code: env.KAIRVEN_WA_TEMPLATE_LANG || 'en'},
       components: [
         {
+          // Four parameters exactly — an approved template rejects extras, so
+          // the leak score travels in the wa.me body rather than here.
           type: 'body',
           parameters: [
             {type: 'text', text: input.name.slice(0, 60)},

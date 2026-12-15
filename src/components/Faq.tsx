@@ -20,7 +20,7 @@ export function Faq() {
       <div className="shell">
         <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
           <SectionHeading
-            index="07"
+            index="09"
             label="Questions"
             title="Straight answers."
             lede="If yours isn’t here, the diagnostic form gets you a real reply — usually same day."

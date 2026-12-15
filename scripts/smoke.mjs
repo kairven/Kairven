@@ -1,7 +1,7 @@
 /**
  * Smoke test: boots the built bundle inside jsdom, mounts React and asserts the
- * page renders, the diagnostic modal works, the legal routes resolve, and the
- * WhatsApp number stays out of the client bundle.
+ * page renders, the diagnostic scorecard works, the legal routes resolve, and
+ * the published contact details are the ones the business actually uses.
  *
  * Usage:
  *   npm run build && npm run smoke:bundle && npm run smoke
@@ -108,6 +108,17 @@ async function mountPage(url) {
 const checks = []
 const check = (label, ok) => checks.push([label, ok])
 
+/** Polls a predicate — lazy sections resolve on their own schedule. */
+async function waitFor(predicate, timeoutMs = 2000) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    const value = predicate()
+    if (value) return value
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  return null
+}
+
 // ---------------------------------------------------------------- home page
 const home = await mountPage('http://localhost:5173/')
 const doc = home.doc
@@ -138,9 +149,33 @@ const clickByText = (needle) => {
 
 const opened = clickByText('Free diagnostic')
 await new Promise((r) => setTimeout(r, 400))
-const dialog = doc.querySelector('[role="dialog"]')
+let dialog = doc.querySelector('[role="dialog"]')
 
 check('audit modal opens', opened && !!dialog)
+check('scorecard asks four questions', dialog?.querySelectorAll('fieldset').length === 4)
+check(
+  'scorecard does not pretend to scan a site',
+  /not a scan of your website/i.test(dialog?.textContent ?? ''),
+)
+
+// Answer all four questions with the manual option (the last one in each
+// fieldset), which must produce a 100/100 leak score.
+for (const fieldset of [...(dialog?.querySelectorAll('fieldset') ?? [])]) {
+  const options = [...fieldset.querySelectorAll('button')]
+  options[options.length - 1]?.dispatchEvent(new home.window.MouseEvent('click', {bubbles: true}))
+}
+await new Promise((r) => setTimeout(r, 250))
+
+const advanced = clickByText('leak score')
+await new Promise((r) => setTimeout(r, 250))
+dialog = doc.querySelector('[role="dialog"]')
+
+check('scorecard advances to the request step', advanced && !!dialog)
+check('leak score is shown before the fields', /leak score/i.test(dialog?.textContent ?? ''))
+check(
+  'all-manual answers score 100',
+  (dialog?.textContent ?? '').replace(/\s+/g, '').includes('100/100'),
+)
 check(
   'three labelled fields present',
   ['audit-name', 'audit-business', 'audit-pain'].every((id) => doc.getElementById(id) !== null),
@@ -149,7 +184,10 @@ check('honeypot is hidden and untabbable', (() => {
   const trap = doc.getElementById('audit-company-website')
   return !!trap && trap.getAttribute('tabindex') === '-1'
 })())
-check('modal states the server-side note', /never appears in this page/i.test(dialog?.textContent ?? ''))
+check(
+  'modal states where the details go',
+  /aren’t stored on this page/i.test(dialog?.textContent ?? ''),
+)
 check('modal links the privacy notice', !!dialog?.querySelector('a[href="/privacy"]'))
 check('modal carries consent copy', /only to reply to this request/i.test(dialog?.textContent ?? ''))
 
@@ -162,8 +200,36 @@ check('OG image exists in public/', existsSync('public/og-image.jpg'))
 check('apple touch icon exists', existsSync('public/apple-touch-icon.png'))
 check('noscript fallback has pricing', /Signal\s+—\s+₹24,000\/mo/.test(html))
 
-// ------------------------------------------------------- money-safety check
-check('bundle contains no phone number', !/wa\.me\/\d{8,}/.test(code))
+// ----------------------------------------------------------- contact details
+// The public business line is published on purpose — the AI front desk
+// answering it is the demonstration. What must never leave the server is the
+// *routing* logic: the form still asks /api/route-to-whatsapp for a link rather
+// than assembling one from a constant it could be scraped out of.
+check(
+  'bundle publishes the public contact number',
+  code.includes('917398948772') && /wa\.me\//.test(code),
+)
+check('bundle posts to the routing endpoint', /\/api\/route-to-whatsapp/.test(code))
+check('footer exposes the phone number', !!doc.querySelector('footer a[href="tel:+917398948772"]'))
+check('footer links the real mailbox', !!doc.querySelector('footer a[href="mailto:sameer@kairvenhq.com"]'))
+
+// ------------------------------------------------------------ vertical fit
+check('vertical section renders', !!doc.getElementById('verticals'))
+check(
+  'three vertical tabs offered',
+  doc.querySelectorAll('#verticals [role="tab"]').length === 3,
+)
+const clinicPanelText = doc.querySelector('#verticals [role="tabpanel"]')?.textContent ?? ''
+check('clinic pain copy is specific', /11pm enquiry/i.test(clinicPanelText))
+check('vertical flow has five steps', doc.querySelectorAll('#verticals [role="tabpanel"] ol > li').length === 5)
+check('no invented percentages in verticals', !/\d+% more|\d+% fewer/i.test(clinicPanelText))
+
+// --------------------------------------------------------------- console
+const waited = await waitFor(() => doc.getElementById('console'), 2500)
+check('console section lazy-loads', !!waited)
+const consoleText = doc.getElementById('console')?.textContent ?? ''
+check('console is labelled as a sample', /Sample workspace/i.test(consoleText))
+check('console shows no client names', !/Sharma|FitZone|Elite Agency/.test(consoleText))
 
 try {
   home.dom.window.close()

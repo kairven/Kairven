@@ -1,5 +1,5 @@
-import {ArrowUpRight} from 'lucide-react'
-import {NAV_LINKS, SITE} from '@/data/content'
+import {ArrowUpRight, MessageCircle, Phone} from 'lucide-react'
+import {NAV_LINKS, SITE, whatsappLink} from '@/data/content'
 import {scrollToId} from '@/lib/smoothScroll'
 import {useAppStore} from '@/lib/store'
 import {Logo} from './Navbar'
@@ -29,8 +29,8 @@ export function Footer() {
               </span>
             </div>
             <p className="mt-4 max-w-xs text-[0.82rem] leading-relaxed text-text-muted">
-              Autonomous digital infrastructure for clinics, home services and local businesses
-              across India.
+              The revenue operations engine for growing businesses: one front desk, one ledger, one
+              system of record — operated for you.
             </p>
             <button
               onClick={() => openAudit('footer')}
@@ -67,6 +67,22 @@ export function Footer() {
               className="w-fit text-[0.82rem] text-text-muted transition-colors hover:text-text-primary"
             >
               {SITE.email}
+            </a>
+            <a
+              href={SITE.phoneHref}
+              className="inline-flex w-fit items-center gap-1.5 text-[0.82rem] text-text-muted transition-colors hover:text-text-primary"
+            >
+              <Phone className="size-3" strokeWidth={1.8} />
+              {SITE.phone}
+            </a>
+            <a
+              href={whatsappLink('Hi Kairven — I would like a diagnostic for my business.')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-fit items-center gap-1.5 text-[0.82rem] text-text-muted transition-colors hover:text-text-primary"
+            >
+              <MessageCircle className="size-3 text-volt/80" strokeWidth={1.8} />
+              WhatsApp
             </a>
             <a
               href={SITE.url}

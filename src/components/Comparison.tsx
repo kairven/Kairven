@@ -10,7 +10,7 @@ export function Comparison() {
     <section ref={revealRef} className="relative py-24 md:py-32">
       <div className="shell">
         <SectionHeading
-          index="04"
+          index="06"
           label="Before / after"
           title={
             <>

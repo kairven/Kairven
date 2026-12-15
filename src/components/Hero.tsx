@@ -1,10 +1,10 @@
-import {ArrowDown, ArrowUpRight, MessageCircle} from 'lucide-react'
+import {ArrowDown, ArrowUpRight, MessageCircle, Phone} from 'lucide-react'
 import {lazy, Suspense, useRef} from 'react'
 import {useAppStore} from '@/lib/store'
 import {prefersReducedMotion, scrollToId} from '@/lib/smoothScroll'
 import {gsap, useGSAP} from '@/lib/gsap.config'
 import {MagneticButton} from './ui/MagneticButton'
-import {METRICS} from '@/data/content'
+import {METRICS, SITE, whatsappLink} from '@/data/content'
 import {HeroMetrics} from './HeroMetrics'
 
 const WebGLField = lazy(() => import('./WebGLField'))
@@ -90,9 +90,9 @@ export function Hero() {
           </h1>
 
           <p className="hero-in mt-7 max-w-xl text-[1.05rem] leading-relaxed text-text-muted">
-            Kairven builds the AI front desk, lead ledger and search presence that clinics and
-            home-service operators run on — so an enquiry at 11:40pm becomes a booking at 11:41pm,
-            not a missed call.
+            Kairven builds and operates the revenue operations engine behind clinics and
+            home-service businesses — AI front desk, lead ledger, search presence — so an enquiry at
+            11:40pm becomes a booking at 11:41pm, not a missed call.
           </p>
 
           <div className="hero-in mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -112,6 +112,28 @@ export function Hero() {
               <MessageCircle className="mr-2 size-4 text-volt" strokeWidth={2} />
               Watch it handle a customer
             </MagneticButton>
+          </div>
+
+          {/* Two direct lines, published deliberately. The number is the demo:
+              message it and the AI front desk answers. */}
+          <div className="hero-in mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <a
+              href={whatsappLink()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-mono text-[0.68rem] tracking-[0.06em] text-text-muted uppercase transition-colors hover:text-volt"
+            >
+              <MessageCircle className="size-3" strokeWidth={2} />
+              WhatsApp the front desk
+            </a>
+            <span className="hidden h-3 w-px bg-white/10 sm:block" aria-hidden="true" />
+            <a
+              href={SITE.phoneHref}
+              className="inline-flex items-center gap-1.5 font-mono text-[0.68rem] tracking-[0.06em] text-text-muted uppercase transition-colors hover:text-text-primary"
+            >
+              <Phone className="size-3" strokeWidth={2} />
+              {SITE.phone}
+            </a>
           </div>
 
           <HeroMetrics metrics={METRICS} />

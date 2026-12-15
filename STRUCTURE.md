@@ -35,7 +35,9 @@ kairven/
 │   │   ├── HeroMetrics.tsx         ← the four numbers + the "not client averages" caption
 │   │   ├── WebGLField.tsx          ← OGL shader, lazy, DPR-capped, pauses off-screen
 │   │   ├── TrustStrip.tsx          ← CSS marquee of systems we can connect to
+│   │   ├── Verticals.tsx          ← clinic / home services / coaching tabs, per-tab flow
 │   │   ├── SignalSystem.tsx        ← four-stage path, per-node IntersectionObserver
+│   │   ├── OpsConsole.tsx         ← seven-state path + sample workspace board (labelled)
 │   │   ├── SandboxDemo.tsx         ← scripted WhatsApp replay (no live API, labelled)
 │   │   ├── Architecture.tsx        ← pinned horizontal track, gsap.matchMedia teardown
 │   │   ├── Comparison.tsx          ← before/after table
@@ -45,10 +47,11 @@ kairven/
 │   │   ├── FinalCta.tsx            ← closing call to action
 │   │   ├── Footer.tsx              ← contact + legal links (/privacy, /terms)
 │   │   ├── Legal.tsx               ← privacy notice and terms (real pages)
-│   │   ├── AuditModal.tsx          ← diagnostic form → /api/route-to-whatsapp
+│   │   ├── AuditModal.tsx          ← scorecard (browser-scored) → contact → /api/route-to-whatsapp
 │   │   └── ScrollProgress.tsx      ← hairline progress bar
 │   ├── data/
-│   │   └── content.ts              ← ALL copy, pricing, FAQ, SITE facts, claims
+│   │   └── content.ts              ← ALL copy, pricing, FAQ, SITE facts, claims, verticals,
+│   │                                 pipeline, scorecard, sample console
 │   │                                 flag. Single source of truth; JSON-LD is
 │   │                                 generated from it.
 │   ├── lib/
@@ -79,7 +82,8 @@ kairven/
 │   ├── smoke.mjs                   ← jsdom render + interaction harness
 │   └── generate-og.mjs             ← regenerates the social card from site tokens
 ├── tests/
-│   └── whatsapp.test.ts            ← 52 unit tests across routing, schema and formatting
+│   ├── whatsapp.test.ts            ← routing, schema, scorecard payload, Cloud API
+│   └── content.test.ts             ← contact identity, leak score, no invented claims
 ├── .github/workflows/
 │   ├── ci.yml                      ← typecheck · lint · test · build · smoke
 │   └── deploy.yml                  ← Cloudflare Pages on push to main

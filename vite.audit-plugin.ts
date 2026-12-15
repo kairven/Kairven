@@ -1,5 +1,5 @@
 import type {IncomingMessage, ServerResponse} from 'node:http'
-import type {Connect, Plugin} from 'vite'
+import {loadEnv, type Connect, type Plugin} from 'vite'
 import {handleAuditPost, methodNotAllowed, type Env, type WaitUntilCtx} from './server/whatsapp'
 
 /**
@@ -11,7 +11,13 @@ import {handleAuditPost, methodNotAllowed, type Env, type WaitUntilCtx} from './
  * environments, and the WhatsApp number still comes from the environment rather
  * than the bundle.
  *
- * Run `KAIRVEN_WHATSAPP_NUMBER=919999999999 npm run dev` (see .env.example).
+ * Configuration comes from the process environment first, then from the `.env`
+ * files at the project root (`.env.local`, `.env.<mode>.local`, …). Loading those
+ * files is what makes the documented `cp .env.example .env.local` workflow work;
+ * before this, only an inline `KAIRVEN_WHATSAPP_NUMBER=… npm run dev` did.
+ *
+ * Nothing here reaches the client bundle: `loadEnv(..., '')` is scoped to this
+ * plugin and its values are never passed to `define`.
  */
 
 const ENDPOINT = '/api/route-to-whatsapp'
@@ -31,15 +37,19 @@ function headersFrom(req: IncomingMessage): Headers {
   return headers
 }
 
-function envFromProcess(): Env {
+/** Populated by `configResolved` from the project's `.env` files. */
+let fileEnv: Record<string, string> = {}
+
+function envFromSources(): Env {
+  const pick = (key: string) => process.env[key] ?? fileEnv[key]
   return {
-    KAIRVEN_WHATSAPP_NUMBER: process.env.KAIRVEN_WHATSAPP_NUMBER,
-    KAIRVEN_WA_TOKEN: process.env.KAIRVEN_WA_TOKEN,
-    KAIRVEN_WA_PHONE_ID: process.env.KAIRVEN_WA_PHONE_ID,
-    KAIRVEN_WA_NOTIFY_TO: process.env.KAIRVEN_WA_NOTIFY_TO,
-    KAIRVEN_WA_TEMPLATE: process.env.KAIRVEN_WA_TEMPLATE,
-    KAIRVEN_WA_TEMPLATE_LANG: process.env.KAIRVEN_WA_TEMPLATE_LANG,
-    KAIRVEN_ALLOWED_ORIGINS: process.env.KAIRVEN_ALLOWED_ORIGINS,
+    KAIRVEN_WHATSAPP_NUMBER: pick('KAIRVEN_WHATSAPP_NUMBER'),
+    KAIRVEN_WA_TOKEN: pick('KAIRVEN_WA_TOKEN'),
+    KAIRVEN_WA_PHONE_ID: pick('KAIRVEN_WA_PHONE_ID'),
+    KAIRVEN_WA_NOTIFY_TO: pick('KAIRVEN_WA_NOTIFY_TO'),
+    KAIRVEN_WA_TEMPLATE: pick('KAIRVEN_WA_TEMPLATE'),
+    KAIRVEN_WA_TEMPLATE_LANG: pick('KAIRVEN_WA_TEMPLATE_LANG'),
+    KAIRVEN_ALLOWED_ORIGINS: pick('KAIRVEN_ALLOWED_ORIGINS'),
   }
 }
 
@@ -72,7 +82,7 @@ const middleware: Connect.NextHandleFunction = async (req, res: ServerResponse, 
   })
 
   const ctx: WaitUntilCtx = {waitUntil: (promise) => void promise.catch(() => {})}
-  const response = await handleAuditPost(request, envFromProcess(), ctx)
+  const response = await handleAuditPost(request, envFromSources(), ctx)
 
   res.statusCode = response.status
   response.headers.forEach((value, key) => res.setHeader(key, value))
@@ -82,6 +92,9 @@ const middleware: Connect.NextHandleFunction = async (req, res: ServerResponse, 
 export function auditEndpoint(): Plugin {
   return {
     name: 'kairven-audit-endpoint',
+    configResolved(config) {
+      fileEnv = loadEnv(config.mode, config.root, '')
+    },
     configureServer(server) {
       server.middlewares.use(middleware)
     },
