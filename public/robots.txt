@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# Blocks nothing — there is no admin area, no search results page and no
+# user-generated content on this site.
+
+Sitemap: https://kairven.com/sitemap.xml

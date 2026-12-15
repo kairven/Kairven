@@ -1,0 +1,24 @@
+{
+  "name": "Kairven — AI front desk infrastructure",
+  "short_name": "Kairven",
+  "description": "AI front desk, lead ledger and search visibility for appointment-driven local businesses in India.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
