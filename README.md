@@ -339,6 +339,33 @@ scripts/         smoke harness, OG generator
 tests/           vitest unit tests
 ```
 
+## Appendix: dependency pins, and the traps behind them
+
+The first build of this site (PR #1, November 2026) hit three install-time traps that
+are worth keeping in writing, because a fresh `npm install` without the pins fails with
+an `ERESOLVE` that reads like a permissions error.
+
+| Don't | Do | Why |
+| --- | --- | --- |
+| `@vitejs/plugin-react@latest` | pin `^4.7.0` | when this was built, v6 required `vite@^8`; installing against vite 5 failed with `ERESOLVE` |
+| `typescript@latest` | pin `^5.6.3` | the `latest` tag resolved to a 7.x line that the ESLint TS plugin set did not support at the time |
+| `tailwindcss` + `postcss` + `autoprefixer` | `tailwindcss@4` + `@tailwindcss/vite` | Tailwind 4 has a first-party Vite plugin; the PostCSS path needs a separate `@tailwindcss/postcss` and is no longer required |
+
+Two libraries were deliberately removed:
+
+- **`framer-motion`** — it pulled a 122 kB chunk to do what GSAP already does on this
+  page. One motion system, one registration point (`src/lib/gsap.config.ts`).
+- **`react-countup`** — CJS with `exports.default = CountUp`. Under Vite's interop the
+  default import resolved to the module namespace, so the hero threw *"Element type is
+  invalid"* and the page rendered blank while `tsc` reported success. It is now a ~40-line
+  `requestAnimationFrame` counter (`src/components/ui/CountUpValue.tsx`), and the jsdom
+  smoke test guards that class of failure — a component that type-checks but does not
+  render.
+
+`npm run verify` is the gate for all of the above; nothing here relies on a dev noticing.
+
+---
+
 ## Licence
 
 Proprietary. All rights reserved — see [LICENSE](./LICENSE).
