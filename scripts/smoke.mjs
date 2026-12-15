@@ -202,7 +202,7 @@ check('dist carries the build stamp', /name="kairven-build" content="[^"]+"/.tes
 check('dist noscript carries the real mailbox', /mailto:sameer@kairvenhq\.com/.test(html))
 check(
   'canonical url comes from SITE, not a literal',
-  /<link rel="canonical" href="https:\/\/kairven\.com\/" \/>/.test(html),
+  /<link rel="canonical" href="https:\/\/kairvenhq\.com\/" \/>/.test(html),
 )
 check('apple touch icon exists', existsSync('public/apple-touch-icon.png'))
 check('noscript fallback has pricing', /Signal\s+—\s+₹24,000\/mo/.test(html))
@@ -244,6 +244,40 @@ try {
   home.dom.window.close()
 } catch {
   /* already closed */
+}
+
+// ------------------------------------------------------------ sub-pages
+// The domain had ten indexed URLs before this build. Each one must render its
+// own page, not the homepage behind a 200.
+const workPage = await mountPage('http://localhost:5173/work')
+const workText = workPage.doc.body.textContent ?? ''
+check('/work renders its own page', /Live builds, not mockups/i.test(workText))
+check('/work links a live build', !!workPage.doc.querySelector('a[href^="https://london-pro-plumbing"]'))
+check('/work lists the automation CRM', /Kairven Automation Workflow CRM/.test(workText))
+
+const contactPage = await mountPage('http://localhost:5173/contact')
+const contactText = contactPage.doc.body.textContent ?? ''
+check('/contact renders its own page', /10-minute infrastructure audit/i.test(contactText))
+check(
+  '/contact keeps the published booking link',
+  !!contactPage.doc.querySelector('a[href="https://calendly.com/sameer-kairvenhq"]'),
+)
+check('/contact carries the MSME registration', /UDYAM-UP-43-0203082/.test(contactText))
+check('/contact offers the WhatsApp line', /WhatsApp/i.test(contactText))
+
+const auditPage = await mountPage('http://localhost:5173/audit')
+check('/audit renders the diagnostic page', /Four questions/i.test(auditPage.doc.body.textContent ?? ''))
+check(
+  '/audit does not claim to scan a site',
+  /not a scan of your website/i.test(auditPage.doc.body.textContent ?? ''),
+)
+
+for (const page of [workPage, contactPage, auditPage]) {
+  try {
+    page.dom.window.close()
+  } catch {
+    /* already closed */
+  }
 }
 
 // ------------------------------------------------------------- /privacy route

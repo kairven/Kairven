@@ -1,6 +1,5 @@
 import {ArrowUpRight, MessageCircle, Phone} from 'lucide-react'
-import {NAV_LINKS, SITE, whatsappLink} from '@/data/content'
-import {scrollToId} from '@/lib/smoothScroll'
+import {NAV_LINKS, PAGE_ROUTES, SITE, whatsappLink} from '@/data/content'
 import {useAppStore} from '@/lib/store'
 import {Logo} from './Navbar'
 
@@ -20,7 +19,7 @@ export function Footer() {
   return (
     <footer className="relative border-t border-white/[0.07] bg-[#07070a]">
       <div className="shell py-14">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.4fr_0.9fr_0.9fr_1.1fr]">
           <div>
             <div className="flex items-center gap-2.5">
               <Logo />
@@ -41,23 +40,39 @@ export function Footer() {
             </button>
           </div>
 
-          <nav aria-label="Footer" className="flex flex-col gap-2.5">
-            <p className="mono-label mb-1 text-[0.6rem]">Navigate</p>
+          {/* Real <a href> links, not scroll handlers: they work on every
+              route, they survive a middle-click, and crawlers can follow them
+              into the pages the sitemap advertises. */}
+          <nav aria-label="On this page" className="flex flex-col gap-2.5">
+            <p className="mono-label mb-1 text-[0.6rem]">On this page</p>
             {NAV_LINKS.map((l) => (
-              <button
+              <a
                 key={l.id}
-                onClick={() => scrollToId(l.id)}
+                href={`/#${l.id}`}
                 className="w-fit text-left text-[0.82rem] text-text-muted transition-colors hover:text-text-primary"
               >
                 {l.label}
-              </button>
+              </a>
             ))}
-            <button
-              onClick={() => scrollToId('faq')}
+            <a
+              href="/#faq"
               className="w-fit text-left text-[0.82rem] text-text-muted transition-colors hover:text-text-primary"
             >
               FAQ
-            </button>
+            </a>
+          </nav>
+
+          <nav aria-label="Pages" className="flex flex-col gap-2.5">
+            <p className="mono-label mb-1 text-[0.6rem]">Pages</p>
+            {PAGE_ROUTES.map((slug) => (
+              <a
+                key={slug}
+                href={`/${slug}`}
+                className="w-fit text-[0.82rem] capitalize text-text-muted transition-colors hover:text-text-primary"
+              >
+                {slug === 'faq' ? 'FAQ' : slug}
+              </a>
+            ))}
           </nav>
 
           <div className="flex flex-col gap-2.5">

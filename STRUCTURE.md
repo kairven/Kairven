@@ -37,6 +37,7 @@ kairven/
 │   │   ├── HeroMetrics.tsx         ← the four numbers + the "not client averages" caption
 │   │   ├── WebGLField.tsx          ← OGL shader, lazy, DPR-capped, pauses off-screen
 │   │   ├── TrustStrip.tsx          ← CSS marquee of systems we can connect to
+│   │   ├── Page.tsx               ← shell for the nine sub-pages (/services, /work, …)
 │   │   ├── Verticals.tsx          ← clinic / home services / coaching tabs, per-tab flow
 │   │   ├── SignalSystem.tsx        ← four-stage path, per-node IntersectionObserver
 │   │   ├── OpsConsole.tsx         ← seven-state path + sample workspace board (labelled)
@@ -53,7 +54,8 @@ kairven/
 │   │   └── ScrollProgress.tsx      ← hairline progress bar
 │   ├── data/
 │   │   └── content.ts              ← ALL copy, pricing, FAQ, SITE facts, claims, verticals,
-│   │                                 pipeline, scorecard, sample console
+│   │                                 pipeline, scorecard, sample console, work items,
+│   │                                 contact facts, PAGE_ROUTES
 │   │                                 flag. Single source of truth; JSON-LD is
 │   │                                 generated from it.
 │   ├── lib/

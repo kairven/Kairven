@@ -64,6 +64,12 @@ system, see it running, check the stack, then price it.
 | 08 | Origin | `Origin.tsx` | Who builds it, and the evidence policy. |
 | 09 | FAQ | `Faq.tsx` | Objections, as native `<details>`, mirrored in JSON-LD. |
 
+Nine further routes exist because the domain already served them: `/services` (stack +
+comparison), `/pricing`, `/work` (six live deployments), `/about`, `/audit` (the scorecard
+as a page), `/contact` (Calendly, phone, WhatsApp, MSME registration) and `/faq`, plus
+`/privacy` and `/terms`. They share one shell (`src/components/Page.tsx`), one header
+pattern and the same footer, so they cost a fraction of a separate site.
+
 ### Three rules enforced by tests, not intentions
 
 1. **No invented arithmetic.** No "34% more bookings", no "₹15K/month lost", no
@@ -192,7 +198,14 @@ for every one of these paths in `tests/whatsapp.test.ts`.
 
 ---
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Pages → kairvenhq.com)
+
+The production domain is **kairvenhq.com**, and it already had ten indexed URLs before this
+build existed. Every one of them is a real route (`src/data/content.ts` → `PAGE_ROUTES`,
+`public/_redirects`, `public/sitemap.xml`), because replacing them with a one-page site
+would have turned `/services`, `/pricing` and `/audit` into soft-404s. The full step-by-step,
+including preflight DNS checks and rollback, is in
+[`docs/domain-cutover.md`](docs/domain-cutover.md).
 
 ```bash
 npm run build
@@ -230,8 +243,8 @@ failed at both:
 
 ```bash
 npm run build                      # stamps <meta name="kairven-build" content="dev">
-npm run check:live                 # against https://kairven.com
-npm run check:live -- https://kairven.com $(git rev-parse --short HEAD) dist/index.html
+npm run check:live                 # against https://kairvenhq.com
+npm run check:live -- https://kairvenhq.com $(git rev-parse --short HEAD) dist/index.html
 ```
 
 `node scripts/check-live.mjs <url> [sha] [dist/index.html]` exits non-zero on any

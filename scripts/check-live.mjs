@@ -2,9 +2,9 @@
 /**
  * Verify that production is serving the build we think it is.
  *
- *   node scripts/check-live.mjs                        # https://kairven.com
- *   node scripts/check-live.mjs https://kairven.com <sha>
- *   node scripts/check-live.mjs https://kairven.com <sha> dist/index.html
+ *   node scripts/check-live.mjs                        # https://kairvenhq.com
+ *   node scripts/check-live.mjs https://kairvenhq.com <sha>
+ *   node scripts/check-live.mjs https://kairvenhq.com <sha> dist/index.html
  *
  * The third argument is the local build. When supplied, the served document is
  * compared against it (build stamp + contact identity), which catches an edge
@@ -16,7 +16,7 @@
 import {readFileSync} from 'node:fs'
 import {assessLive, readBuildStamp, readContactEmail} from './live-assessment.mjs'
 
-const baseUrl = (process.argv[2] || process.env.PRODUCTION_URL || 'https://kairven.com').replace(
+const baseUrl = (process.argv[2] || process.env.PRODUCTION_URL || 'https://kairvenhq.com').replace(
   /\/+$/,
   '',
 )

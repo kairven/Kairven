@@ -35,7 +35,13 @@ permissions:
   deployments: write
 
 env:
-  PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://kairven.com' }}
+  # The domain the site actually runs on. Override with a repository variable
+  # when deploying to a preview host.
+  PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://kairvenhq.com' }}
+  # Pages project that owns the custom domain. If kairvenhq.com is attached to a
+  # different project, set CLOUDFLARE_PAGES_PROJECT as a repository variable —
+  # deploying to the wrong project "succeeds" and leaves the domain untouched.
+  PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'kairven' }}
 
 jobs:
   deploy:
@@ -110,7 +116,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # Run from the repo root so Wrangler finds ./functions.
-          command: pages deploy dist --project-name=kairven
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }}
 
       # Fails the job when the upload did not take, the Functions directory was
       # dropped, or the edge is still serving the previous release.

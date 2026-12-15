@@ -10,6 +10,7 @@ import {SandboxDemo} from './components/SandboxDemo'
 import {AuditModal} from './components/AuditModal'
 import {ScrollProgress} from './components/ScrollProgress'
 import {Faq} from './components/Faq'
+import {PAGE_ROUTES, type PageRoute} from './data/content'
 
 // Below-the-fold sections are code-split: none of this is needed for first
 // paint, and keeping it out of the initial bundle is most of the LCP win.
@@ -29,22 +30,26 @@ const FinalCta = lazy(() =>
 )
 const Footer = lazy(() => import('./components/Footer').then((m) => ({default: m.Footer})))
 const Legal = lazy(() => import('./components/Legal').then((m) => ({default: m.Legal})))
+const Page = lazy(() => import('./components/Page').then((m) => ({default: m.Page})))
 
-type Route = 'home' | 'privacy' | 'terms'
+type Route = 'home' | 'privacy' | 'terms' | PageRoute
 
 /**
- * Three static routes, no router dependency.
+ * Static routes, no router dependency.
  *
- * `/privacy` and `/terms` are served by the same index.html (`_redirects`
- * catch-all), so the path is read here and rendered client-side. That keeps a
- * zero-dependency build while giving the notice a real, linkable URL instead of
- * hiding it in a modal.
+ * Every route is served by the same index.html (`_redirects` lists them
+ * explicitly, then falls back), so the path is read here and rendered
+ * client-side. Ten URLs exist because the domain already had ten indexed pages
+ * before this build: replacing them with a single-page site would have turned
+ * /services, /pricing and /audit — all priority 0.9 — into soft-404s.
  */
 function currentRoute(): Route {
   if (typeof window === 'undefined') return 'home'
   const path = window.location.pathname.replace(/\/+$/, '').toLowerCase()
   if (path === '/privacy') return 'privacy'
   if (path === '/terms') return 'terms'
+  const slug = path.replace(/^\//, '')
+  if ((PAGE_ROUTES as readonly string[]).includes(slug)) return slug as PageRoute
   return 'home'
 }
 
@@ -72,10 +77,18 @@ export default function App() {
     }
   }, [route])
 
-  if (route !== 'home') {
+  if (route === 'privacy' || route === 'terms') {
     return (
       <Suspense fallback={<SectionFallback height="100vh" />}>
         <Legal kind={route} />
+      </Suspense>
+    )
+  }
+
+  if (route !== 'home') {
+    return (
+      <Suspense fallback={<SectionFallback height="100vh" />}>
+        <Page route={route} />
       </Suspense>
     )
   }

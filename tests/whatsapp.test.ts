@@ -21,7 +21,7 @@ import {
   type Env,
 } from '../server/whatsapp'
 
-const URL_UNDER_TEST = 'https://kairven.com/api/route-to-whatsapp'
+const URL_UNDER_TEST = 'https://kairvenhq.com/api/route-to-whatsapp'
 const GOOD = {name: 'Sameer Khan', business: 'Meridian Dental', painPoint: 'We lose evening enquiries.'}
 
 const ENV: Env = {KAIRVEN_WHATSAPP_NUMBER: '919999999999'}
@@ -120,7 +120,7 @@ describe('checkOrigin', () => {
   })
 
   it('accepts the same origin', () => {
-    expect(checkOrigin(makeRequest({origin: 'https://kairven.com'}), env)).toBe('ok')
+    expect(checkOrigin(makeRequest({origin: 'https://kairvenhq.com'}), env)).toBe('ok')
   })
 
   it('rejects a cross-origin POST', () => {
@@ -145,7 +145,7 @@ describe('checkOrigin', () => {
   })
 
   it('ignores malformed configuration entries instead of failing', () => {
-    const request = makeRequest({origin: 'https://kairven.com'})
+    const request = makeRequest({origin: 'https://kairvenhq.com'})
     expect(checkOrigin(request, {KAIRVEN_ALLOWED_ORIGINS: '::::not-a-url'})).toBe('ok')
   })
 })
@@ -183,7 +183,7 @@ describe('rate limiting', () => {
 
 describe('POST /api/route-to-whatsapp', () => {
   it('returns a wa.me deep link with the number injected server-side', async () => {
-    const res = await handleAuditPost(makeRequest({origin: 'https://kairven.com'}), ENV)
+    const res = await handleAuditPost(makeRequest({origin: 'https://kairvenhq.com'}), ENV)
     expect(res.status).toBe(200)
     const body = (await res.json()) as {redirect: string}
     expect(body.redirect.startsWith('https://wa.me/919999999999?text=')).toBe(true)

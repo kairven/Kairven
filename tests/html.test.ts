@@ -26,7 +26,7 @@ describe('the token contract', () => {
     expect(template).not.toContain(SITE.email)
     expect(template).not.toContain(SITE.phone)
     expect(template).not.toContain('7398948772')
-    expect(template).not.toContain('https://kairven.com')
+    expect(template).not.toContain('https://kairvenhq.com')
   })
 
   it('throws on an unknown token instead of shipping it', () => {
@@ -49,9 +49,9 @@ describe('rendering', () => {
   })
 
   it('derives the canonical and social URLs from SITE.url', () => {
-    expect(rendered).toContain('<link rel="canonical" href="https://kairven.com/" />')
-    expect(rendered).toContain('content="https://kairven.com/og-image.jpg"')
-    expect(rendered).toContain('property="og:url" content="https://kairven.com/"')
+    expect(rendered).toContain('<link rel="canonical" href="https://kairvenhq.com/" />')
+    expect(rendered).toContain('content="https://kairvenhq.com/og-image.jpg"')
+    expect(rendered).toContain('property="og:url" content="https://kairvenhq.com/"')
   })
 
   it('stamps the short commit SHA', () => {
