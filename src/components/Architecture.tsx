@@ -113,7 +113,7 @@ export function Architecture() {
     >
       <div className="shell pt-24 md:pt-32">
         <SectionHeading
-          index="03"
+          index="05"
           label="Architecture"
           title={
             <>
@@ -159,6 +159,19 @@ export function Architecture() {
                   <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed text-text-muted">
                     {panel.body}
                   </p>
+
+                  {/* Concrete tooling per layer — the difference between "we do
+                      automation" and "this layer is these four things". */}
+                  <div className="mt-6 flex flex-wrap gap-1.5">
+                    {panel.tools.map((tool) => (
+                      <span
+                        key={tool}
+                        className="rounded-full border border-white/[0.08] px-2 py-0.5 font-mono text-[0.55rem] tracking-[0.06em] text-text-muted/70 uppercase"
+                      >
+                        {tool}
+                      </span>
+                    ))}
+                  </div>
                 </div>
 
                 <ul className="h-panel-inner mt-10 space-y-2.5 border-t border-white/[0.07] pt-6">
@@ -181,10 +194,16 @@ export function Architecture() {
               </article>
             ))}
 
-            <div className="h-panel hidden w-[280px] shrink-0 items-end lg:flex">
-              <p className="pb-2 font-mono text-[0.68rem] leading-relaxed tracking-[0.08em] text-text-muted/70 uppercase">
-                End of stack →
-              </p>
+            <div className="h-panel hidden w-[300px] shrink-0 items-end lg:flex">
+              <div className="pb-2">
+                <p className="font-mono text-[0.68rem] leading-relaxed tracking-[0.08em] text-text-muted/70 uppercase">
+                  End of stack →
+                </p>
+                <p className="mt-3 font-mono text-[0.6rem] leading-relaxed tracking-[0.03em] text-text-muted/45">
+                  Tooling is chosen per deployment; these are the default choices, confirmed in the
+                  diagnostic.
+                </p>
+              </div>
             </div>
           </div>
         </div>

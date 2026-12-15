@@ -29,23 +29,41 @@ export const UNVERIFIED_MARKER = '[UNVERIFIED]'
 export const SITE = {
   name: 'Kairven',
   url: 'https://kairven.com',
-  email: 'hello@kairven.com',
+  email: 'sameer@kairvenhq.com',
   founder: 'Mohammad Sameer Khan',
   locality: 'Kanpur',
   region: 'Uttar Pradesh',
   postalCode: '208001',
   country: 'IN',
+  /** Public business line. Also the destination for the diagnostic routing. */
+  phone: '+91 73989 48772',
+  phoneHref: 'tel:+917398948772',
+  /** Digits with country code — used for public wa.me links (see README). */
+  whatsapp: '917398948772',
   shortDescription:
-    'AI front desk, lead ledger and search visibility for clinics, home services and local businesses in India.',
+    'Revenue operations engine for growing businesses: an AI front desk, one lead ledger and search visibility, operated as a managed system.',
   legalUpdated: '2026-12-15',
 } as const
 
+/**
+ * Public WhatsApp entry point.
+ *
+ * This is a deliberate reversal of the earlier "number is a secret" stance: the
+ * AI front desk IS the product, so letting a visitor message it is the demo.
+ * The number is published here on purpose. If you ever want it unlisted again,
+ * delete `whatsapp` from SITE and remove the links that use this helper — the
+ * diagnostic routing keeps working regardless, because it reads the number from
+ * the server environment (KAIRVEN_WHATSAPP_NUMBER).
+ */
+export const whatsappLink = (message = 'Hi Kairven — I would like to know where my enquiry flow leaks.') =>
+  `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(message)}`
+
 export const NAV_LINKS = [
+  {id: 'verticals', label: 'For your business'},
   {id: 'system', label: 'System'},
-  {id: 'sandbox', label: 'Live demo'},
-  {id: 'architecture', label: 'Architecture'},
+  {id: 'console', label: 'Console'},
+  {id: 'architecture', label: 'Stack'},
   {id: 'pricing', label: 'Pricing'},
-  {id: 'origin', label: 'Origin'},
 ] as const
 
 /** 4a — the four-stage signal path, in order. */
@@ -103,6 +121,7 @@ export const ARCH_PANELS = [
     title: 'Ingress',
     body: 'A single normalising gateway. WhatsApp Cloud API, missed-call webhooks, forms and DMs are mapped to one canonical lead object with source, timestamp and intent — no duplicate records, no source ambiguity.',
     points: ['Signature-verified webhooks', 'Idempotent writes', 'Sub-90ms edge ingestion'],
+    tools: ['WhatsApp Cloud API', 'Google Business Messages', 'Instagram DM', 'Missed-call webhooks'],
   },
   {
     id: 'intent',
@@ -110,6 +129,7 @@ export const ARCH_PANELS = [
     title: 'Intent',
     body: 'The scoring graph. Service fit, geography, urgency language and returning-customer history resolve into a routing decision you can read line by line in a log — not a black box.',
     points: ['Rule graph + LLM extraction', 'Confidence thresholds', 'Human handoff on ambiguity'],
+    tools: ['Deterministic rule graph', 'LLM extraction', 'Human handoff'],
   },
   {
     id: 'response',
@@ -117,6 +137,7 @@ export const ARCH_PANELS = [
     title: 'Response',
     body: 'Replies are composed from your real availability and sent inside the platform the customer already uses, so the first response is measured in seconds rather than hours — around the clock.',
     points: ['Live calendar read/write', 'Template + freeform fallback', 'Bilingual by default'],
+    tools: ['Google Calendar', 'Cal.com', 'WhatsApp templates', 'English + Hindi'],
   },
   {
     id: 'ledger',
@@ -124,6 +145,7 @@ export const ARCH_PANELS = [
     title: 'Ledger',
     body: 'Every message, decision and booking is written to a durable ledger. Attribution, follow-up and reactivation all read from the same source of truth, so your dashboard can’t disagree with reality.',
     points: ['Immutable event log', 'CRM mirror', 'Review + referral automation'],
+    tools: ['HubSpot', 'Zoho CRM', 'Postgres ledger', 'Monthly reporting'],
   },
 ] as const
 
@@ -282,3 +304,249 @@ export const RESULT_STORIES: readonly ResultStory[] = []
 /** What the diagnostic does with the submitted details — shown in the modal. */
 export const CONSENT_NOTE =
   'We use these details only to reply to this request. No newsletter, no list rental — see the privacy notice.'
+
+/* ===========================================================================
+ *  Vertical self-selection
+ * ===========================================================================
+ *  Borrowed structure, corrected content. A visitor who sees their own week
+ *  described in the first three lines converts; a generic "we automate
+ *  businesses" paragraph does not.
+ *
+ *  What is deliberately absent: percentages. "34% more bookings" and
+ *  "₹15K/month lost" are the numbers an agency cannot defend in a client
+ *  meeting, and publishing them invites both a refund conversation and a
+ *  consumer-protection complaint. These say what changes, not what it's worth.
+ */
+
+export type VerticalFlowStep = {
+  icon: 'inbound' | 'qualify' | 'book' | 'remind' | 'review' | 'quote' | 'dispatch' | 'discovery' | 'onboard'
+  title: string
+  detail: string
+}
+
+export type Vertical = {
+  id: string
+  label: string
+  role: string
+  painHeadline: string
+  painBody: string
+  changes: readonly string[]
+  flow: readonly VerticalFlowStep[]
+}
+
+export const VERTICALS: readonly Vertical[] = [
+  {
+    id: 'clinic',
+    label: 'Clinics',
+    role: 'Dental · dermatology · diagnostics · physio',
+    painHeadline: 'The 11pm enquiry that books with whoever replies first.',
+    painBody:
+      'A patient finds you on Google after dinner, sends a WhatsApp, and waits. By morning they have booked elsewhere. The front desk is with a patient, the phone rings out, and reminders go out from memory.',
+    changes: [
+      'WhatsApp, missed calls, forms and Google enquiries land in one inbox',
+      'First reply inside a minute at any hour, with real slot availability',
+      'Reminders, reschedules and review requests run on the same graph',
+    ],
+    flow: [
+      {icon: 'inbound', title: 'Enquiry', detail: 'WhatsApp, missed call, form or Google Business Message'},
+      {icon: 'qualify', title: 'Qualify', detail: 'Service, location and urgency checked against your list'},
+      {icon: 'book', title: 'Book', detail: 'Live slot offered and written back to the calendar'},
+      {icon: 'remind', title: 'Remind', detail: '24h and 2h reminders with a reschedule path'},
+      {icon: 'review', title: 'Review', detail: 'Post-visit review request, from the same thread'},
+    ],
+  },
+  {
+    id: 'home',
+    label: 'Home services',
+    role: 'HVAC · plumbing · interiors · electrical',
+    painHeadline: 'The quote request that goes to the fastest responder.',
+    painBody:
+      'Enquiries arrive while your team is on site — up a ladder, under a sink. The job goes to whoever answers first, and nobody chases the quote three days later when the customer is still deciding.',
+    changes: [
+      'Every enquiry captured while the crew is on site, not after',
+      'Service area and job type checked before you spend a visit',
+      'Quote follow-up and review requests stop depending on memory',
+    ],
+    flow: [
+      {icon: 'inbound', title: 'Enquiry', detail: 'Missed call, WhatsApp or a form filled at the wrong hour'},
+      {icon: 'qualify', title: 'Scope check', detail: 'Service area, job type and urgency, before dispatch'},
+      {icon: 'quote', title: 'Quote + slot', detail: 'Range sent with the first available visit window'},
+      {icon: 'dispatch', title: 'Confirm', detail: 'Booking written back, crew notified, customer confirmed'},
+      {icon: 'review', title: 'Follow-up', detail: 'Quote chase and review request on a stop-rule sequence'},
+    ],
+  },
+  {
+    id: 'coaching',
+    label: 'Coaching',
+    role: 'Studios · trainers · consultants · academies',
+    painHeadline: 'The DM that never got a reply.',
+    painBody:
+      'Someone asks about your programme at 9pm. You see it the next afternoon, reply, and hear nothing back. Follow-up depends on how the week is going, so the trial that would have converted never starts.',
+    changes: [
+      'Instagram DMs and lead-magnet signups captured, not buried',
+      'Goal, budget and timeline scored before a call is offered',
+      'Discovery calls booked, reminded and recovered automatically',
+    ],
+    flow: [
+      {icon: 'inbound', title: 'DM or form', detail: 'Instagram DM, lead magnet or website enquiry'},
+      {icon: 'qualify', title: 'Qualify', detail: 'Goal, budget band and timeline scored instantly'},
+      {icon: 'discovery', title: 'Book call', detail: 'High-fit leads offered a slot on your real calendar'},
+      {icon: 'remind', title: 'Protect it', detail: 'Reminders, plus recovery when someone ghosts'},
+      {icon: 'onboard', title: 'Onboard', detail: 'Agreement, payment link and welcome sequence, no admin'},
+    ],
+  },
+] as const
+
+/* ===========================================================================
+ *  One enquiry, zero manual steps — the RevOps path
+ * =========================================================================== */
+
+export type PipelineStep = {index: string; title: string; detail: string}
+
+export const PIPELINE: readonly PipelineStep[] = [
+  {index: '01', title: 'Enquiry lands', detail: 'WhatsApp, missed call, form, DM or Google — one webhook, not five inboxes'},
+  {index: '02', title: 'Context assembled', detail: 'Returning customer, service history, location, time of day'},
+  {index: '03', title: 'Qualified', detail: 'Rule graph scores fit; ambiguous cases go to a human with context'},
+  {index: '04', title: 'Answered', detail: 'Real availability, pricing bands and service area — in seconds'},
+  {index: '05', title: 'Booked', detail: 'Written back to your live calendar; both sides confirmed'},
+  {index: '06', title: 'Followed up', detail: 'Reminders, no-show recovery and reactivation with stop rules'},
+  {index: '07', title: 'Recorded', detail: 'Every message and decision in one ledger, attributed to source'},
+] as const
+
+/* ===========================================================================
+ *  Diagnostic scorecard
+ * ===========================================================================
+ *  Four single-tap questions that compute a leak score in the browser. This
+ *  replaces the reference's "enter any URL and we scan it" tool, which is
+ *  theatre: nothing can be scanned from a static page, and the report it showed
+ *  was generated by a seeded pseudo-random number generator from the domain
+ *  string. Answering four questions honestly is both faster and defensible.
+ *
+ *  Scoring: each option carries 0 (already automated), 1 (partly) or 2 (manual).
+ *  Total 0-8 maps to a 0-100 leak score. Nothing is sent until the visitor
+ *  chooses to submit the contact step.
+ * =========================================================================== */
+
+export type ScoreOption = {id: string; label: string; weight: 0 | 1 | 2}
+export type ScoreQuestion = {id: string; question: string; options: readonly ScoreOption[]}
+
+export const SCORECARD: readonly ScoreQuestion[] = [
+  {
+    id: 'after_hours',
+    question: 'An enquiry arrives at 11pm. What happens?',
+    options: [
+      {id: 'auto', label: 'Answered and booked automatically', weight: 0},
+      {id: 'later', label: 'Someone replies when they see it', weight: 1},
+      {id: 'morning', label: 'It waits until the morning', weight: 2},
+    ],
+  },
+  {
+    id: 'booking',
+    question: 'How does a booking reach your calendar?',
+    options: [
+      {id: 'auto', label: 'Written back automatically', weight: 0},
+      {id: 'tool', label: 'A booking tool we check by hand', weight: 1},
+      {id: 'manual', label: 'Staff type it in', weight: 2},
+    ],
+  },
+  {
+    id: 'followup',
+    question: 'A lead goes quiet after the first reply. Then?',
+    options: [
+      {id: 'sequence', label: 'An automated sequence, with stop rules', weight: 0},
+      {id: 'memory', label: 'Someone remembers to chase it', weight: 1},
+      {id: 'nothing', label: 'Nothing happens', weight: 2},
+    ],
+  },
+  {
+    id: 'reporting',
+    question: 'Where do you see what happened last month?',
+    options: [
+      {id: 'ledger', label: 'A ledger with source attribution', weight: 0},
+      {id: 'sheet', label: 'A spreadsheet I keep updated', weight: 1},
+      {id: 'ask', label: 'I ask the team', weight: 2},
+    ],
+  },
+] as const
+
+export function leakScore(answers: Record<string, string>): number {
+  let total = 0
+  let answered = 0
+  for (const question of SCORECARD) {
+    const chosen = question.options.find((option) => option.id === answers[question.id])
+    if (!chosen) continue
+    total += chosen.weight
+    answered += 1
+  }
+  if (!answered) return 0
+  // Normalise over the questions actually answered so a partial run is fair.
+  const max = answered * 2
+  return Math.round((total / max) * 100)
+}
+
+export function summariseAnswers(answers: Record<string, string>): string {
+  return SCORECARD.map((q) => `${q.id}:${answers[q.id] ?? 'unanswered'}`).join(', ')
+}
+
+/* ===========================================================================
+ *  Sample console — what the engine looks like running
+ * ===========================================================================
+ *  Explicitly a sample workspace, not a client. The reference site presented
+ *  invented businesses ("Sharma Dental — ₹18K") under the heading "a real-time
+ *  view of a system running for a local business", which is a fabricated case
+ *  study. Here the cards are anonymous, the values are bands, and the label
+ *  says so.
+ * =========================================================================== */
+
+export type ConsoleColumn = {
+  id: string
+  label: string
+  cards: readonly {title: string; meta: string; tag: string}[]
+}
+
+export const CONSOLE_COLUMNS: readonly ConsoleColumn[] = [
+  {
+    id: 'new',
+    label: 'New',
+    cards: [
+      {title: 'Evening web enquiry', meta: '23:41 · WhatsApp', tag: 'New'},
+      {title: 'Missed call', meta: '20:14 · Voice', tag: 'New'},
+      {title: 'Instagram DM', meta: '19:02 · DM', tag: 'New'},
+    ],
+  },
+  {
+    id: 'qualified',
+    label: 'Qualified',
+    cards: [
+      {title: 'Returning customer', meta: 'Intent 0.93 · repeat', tag: 'Hot'},
+      {title: 'Service-area match', meta: 'Intent 0.81 · 4 km', tag: 'Warm'},
+    ],
+  },
+  {
+    id: 'booked',
+    label: 'Booked',
+    cards: [
+      {title: 'Consultation', meta: 'Tomorrow 10:30 · synced', tag: 'Booked'},
+      {title: 'Site visit', meta: 'Thu 16:00 · dispatched', tag: 'Booked'},
+    ],
+  },
+  {
+    id: 'followup',
+    label: 'Follow-up',
+    cards: [
+      {title: 'Quote chase', meta: 'Day 3 of 5 · stop on reply', tag: 'Queued'},
+      {title: 'Review request', meta: 'Post-visit · +1 day', tag: 'Queued'},
+    ],
+  },
+] as const
+
+export const CONSOLE_FEED: readonly {time: string; text: string; kind: 'in' | 'ai' | 'out' | 'log'}[] = [
+  {time: '23:41', text: 'Enquiry captured — WhatsApp, source: Google Business Profile', kind: 'in'},
+  {time: '23:41', text: 'Qualified — intent 0.92, service match, within area', kind: 'ai'},
+  {time: '23:41', text: 'Reply sent — three slots offered from live calendar', kind: 'out'},
+  {time: '23:42', text: 'Booking written back — tomorrow 10:30, both sides confirmed', kind: 'log'},
+  {time: '07:00', text: 'Reminder queued — 24h before, reschedule link attached', kind: 'log'},
+] as const
+
+export const CONSOLE_LABEL =
+  'Sample workspace. This is how a Kairven engine looks while it runs — the leads, slots and times are illustrative, not client data.'

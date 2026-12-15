@@ -1,0 +1,123 @@
+/**
+ * Copy and data integrity.
+ *
+ * The site's position is that a claim it cannot defend does not ship. These
+ * tests hold the line mechanically: no invented percentages in the verticals,
+ * a scorecard that maps cleanly to 0-100, and contact details that actually
+ * point at the business.
+ */
+
+import {describe, expect, it} from 'vitest'
+import {
+  CONSOLE_COLUMNS,
+  CONSOLE_FEED,
+  CONSOLE_LABEL,
+  PIPELINE,
+  SCORECARD,
+  SITE,
+  VERTICALS,
+  leakScore,
+  summariseAnswers,
+  whatsappLink,
+} from '../src/data/content'
+
+const allAnswers = (id: string) =>
+  Object.fromEntries(SCORECARD.map((q) => [q.id, id])) as Record<string, string>
+
+describe('contact identity', () => {
+  it('uses the real mailbox', () => {
+    expect(SITE.email).toBe('sameer@kairvenhq.com')
+    expect(SITE.email).toMatch(/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i)
+  })
+
+  it('exposes a dialable public number', () => {
+    expect(SITE.phoneHref).toBe('tel:+917398948772')
+    expect(SITE.phone.replace(/[^\d]/g, '')).toBe('917398948772')
+  })
+
+  it('builds a wa.me link from the same digits', () => {
+    expect(SITE.whatsapp).toBe('917398948772')
+    const link = new URL(whatsappLink('hello there'))
+    expect(link.origin + link.pathname).toBe('https://wa.me/917398948772')
+    expect(link.searchParams.get('text')).toBe('hello there')
+  })
+})
+
+describe('vertical self-selection', () => {
+  it('offers three verticals, each with a five-step flow', () => {
+    expect(VERTICALS).toHaveLength(3)
+    for (const vertical of VERTICALS) {
+      expect(vertical.flow).toHaveLength(5)
+      expect(vertical.changes).toHaveLength(3)
+      expect(vertical.painHeadline.length).toBeGreaterThan(20)
+    }
+  })
+
+  it('does not publish invented outcome percentages', () => {
+    for (const vertical of VERTICALS) {
+      const copy = [vertical.painHeadline, vertical.painBody, ...vertical.changes].join(' ')
+      expect(copy).not.toMatch(/\d+\s*%\s*(more|fewer|higher|increase)/i)
+      expect(copy).not.toMatch(/₹\s?\d+[kK]/)
+    }
+  })
+
+  it('gives every vertical a distinct pain headline', () => {
+    const headlines = new Set(VERTICALS.map((v) => v.painHeadline))
+    expect(headlines.size).toBe(VERTICALS.length)
+  })
+})
+
+describe('leak score', () => {
+  it('scores 0 when everything is already automated', () => {
+    expect(leakScore(allAnswers('auto'))).toBe(0)
+    expect(leakScore(allAnswers('sequence'))).toBe(0)
+  })
+
+  it('scores 100 when every answer is manual', () => {
+    expect(leakScore(allAnswers('morning'))).toBe(100)
+    expect(leakScore(allAnswers('manual'))).toBe(100)
+  })
+
+  it('scores the midpoint for a partly automated flow', () => {
+    expect(leakScore(allAnswers('later'))).toBe(50)
+    expect(leakScore(allAnswers('sheet'))).toBe(50)
+  })
+
+  it('normalises over the questions actually answered', () => {
+    expect(leakScore({after_hours: 'morning'})).toBe(100)
+    expect(leakScore({after_hours: 'auto'})).toBe(0)
+  })
+
+  it('returns 0 for an empty or entirely unknown answer set', () => {
+    expect(leakScore({})).toBe(0)
+    expect(leakScore({after_hours: 'nonsense'})).toBe(0)
+  })
+
+  it('summarises answers in a stable, server-safe format', () => {
+    const summary = summariseAnswers({after_hours: 'later', booking: 'manual'})
+    expect(summary).toBe('after_hours:later, booking:manual, followup:unanswered, reporting:unanswered')
+    expect(summary).toMatch(/^[a-z0-9_:,\s]+$/)
+  })
+
+  it('never exceeds the 160-character server limit', () => {
+    expect(summariseAnswers(allAnswers('morning')).length).toBeLessThanOrEqual(160)
+  })
+})
+
+describe('the console is presented as a sample', () => {
+  it('says so in the label', () => {
+    expect(CONSOLE_LABEL).toMatch(/sample workspace/i)
+    expect(CONSOLE_LABEL).toMatch(/not client data/i)
+  })
+
+  it('names no businesses or rupee amounts', () => {
+    const text = JSON.stringify([CONSOLE_COLUMNS, CONSOLE_FEED])
+    expect(text).not.toMatch(/₹/)
+    expect(text).not.toMatch(/Sharma|FitZone|Elite/i)
+  })
+
+  it('runs the enquiry through seven states', () => {
+    expect(PIPELINE).toHaveLength(7)
+    expect(PIPELINE.map((s) => s.index)).toEqual(['01', '02', '03', '04', '05', '06', '07'])
+  })
+})

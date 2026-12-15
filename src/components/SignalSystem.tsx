@@ -58,7 +58,7 @@ export function SignalSystem() {
     <section id="system" className="relative scroll-mt-20 py-24 md:py-32">
       <div className="shell">
         <SectionHeading
-          index="01"
+          index="02"
           label="The system"
           title={
             <>

@@ -1,4 +1,5 @@
-import {ArrowUpRight, Mail} from 'lucide-react'
+import {ArrowUpRight, Mail, MessageCircle, Phone} from 'lucide-react'
+import {SITE, whatsappLink} from '@/data/content'
 import {useAppStore} from '@/lib/store'
 import {Reveal} from './ui/Reveal'
 import {MagneticButton} from './ui/MagneticButton'
@@ -26,15 +27,15 @@ export function FinalCta() {
 
         <Reveal delay={0.06}>
           <h2 className="mx-auto mt-6 max-w-3xl text-display leading-[1.02] font-medium tracking-[-0.035em] text-text-primary">
-            Find out what your front desk
+            Find out what your enquiry flow
             <span className="block text-dim-gradient">is losing this month.</span>
           </h2>
         </Reveal>
 
         <Reveal delay={0.12}>
           <p className="mx-auto mt-6 max-w-xl text-[1rem] leading-relaxed text-text-muted">
-            A free diagnostic: we map your capture, response and follow-up path, then show you the
-            two changes with the biggest recoverable revenue.
+            Four questions score your capture, response and follow-up path in about twenty seconds.
+            We reply with the two changes that would recover the most bookings.
           </p>
         </Reveal>
 
@@ -49,18 +50,42 @@ export function FinalCta() {
             </MagneticButton>
 
             <a
-              href="mailto:hello@kairven.com"
+              href={whatsappLink()}
+              target="_blank"
+              rel="noopener noreferrer"
               className="btn-ghost inline-flex items-center px-7 py-4 text-[0.92rem] text-text-primary"
             >
-              <Mail className="mr-2 size-4 text-text-muted" strokeWidth={1.8} />
-              hello@kairven.com
+              <MessageCircle className="mr-2 size-4 text-volt" strokeWidth={1.8} />
+              Message the front desk
+            </a>
+          </div>
+        </Reveal>
+
+        {/* Direct lines, published on purpose: the AI front desk answering that
+            WhatsApp number is the demonstration, not a claim about one. */}
+        <Reveal delay={0.21}>
+          <div className="mt-6 flex flex-col items-center justify-center gap-x-5 gap-y-2 sm:flex-row">
+            <a
+              href={SITE.phoneHref}
+              className="inline-flex items-center gap-1.5 font-mono text-[0.7rem] tracking-[0.04em] text-text-muted transition-colors hover:text-text-primary"
+            >
+              <Phone className="size-3" strokeWidth={1.8} />
+              {SITE.phone}
+            </a>
+            <span className="hidden h-3 w-px bg-white/10 sm:block" aria-hidden="true" />
+            <a
+              href={`mailto:${SITE.email}`}
+              className="inline-flex items-center gap-1.5 font-mono text-[0.7rem] tracking-[0.04em] text-text-muted transition-colors hover:text-text-primary"
+            >
+              <Mail className="size-3" strokeWidth={1.8} />
+              {SITE.email}
             </a>
           </div>
         </Reveal>
 
         <Reveal delay={0.24}>
           <p className="mt-7 font-mono text-[0.66rem] tracking-[0.08em] text-text-muted/60 uppercase">
-            No sales call required · Reply within one business day
+            No sales call required · Replies from {SITE.locality}, usually same day
           </p>
         </Reveal>
       </div>

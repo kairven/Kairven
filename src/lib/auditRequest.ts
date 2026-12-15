@@ -6,6 +6,10 @@ export type AuditPayload = {
   source: string
   /** Honeypot. People never see it; naive form-fillers fill it in. */
   company_website: string
+  /** 0-100 self-reported leak score, when the visitor ran the scorecard. */
+  score?: number
+  /** Compact answer summary for the four diagnostic questions. */
+  answers?: string
 }
 
 export type AuditResult = {ok: true; redirect: string} | {ok: false; message: string}

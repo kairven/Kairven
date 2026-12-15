@@ -45,7 +45,7 @@ export function Origin() {
         <div className="grid gap-14 lg:grid-cols-[1.05fr_1fr] lg:gap-20">
           <div>
             <SectionHeading
-              index="06"
+              index="08"
               label="Origin"
               title={
                 <>
