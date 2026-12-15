@@ -48,7 +48,7 @@ export default tseslint.config(
   },
 
   {
-    files: ['tests/**/*.ts', 'scripts/**/*.mjs', '*.config.ts'],
+    files: ['tests/**/*.{ts,mjs}', 'scripts/**/*.mjs', '*.config.ts'],
     languageOptions: {globals: {...globals.node}},
     rules: {
       // Tests spy on the console and build fixtures in ways app code must not.

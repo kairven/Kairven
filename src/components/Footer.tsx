@@ -89,7 +89,7 @@ export function Footer() {
               className="w-fit text-[0.82rem] text-text-muted transition-colors hover:text-text-primary"
               rel="noopener"
             >
-              kairven.com
+              {SITE.url.replace(/^https?:\/\//, '')}
             </a>
             <address className="mt-2 text-[0.78rem] leading-relaxed text-text-muted/70 not-italic">
               {SITE.locality}, {SITE.region}

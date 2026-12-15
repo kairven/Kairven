@@ -22,6 +22,8 @@ kairven/
 │                                     middleware so local and production code
 │                                     paths are identical.
 ├── vite.schema-plugin.ts           ← Generates JSON-LD from src/data/content.ts
+├── vite.html-plugin.ts             ← index.html tokens: contact identity, canonical,
+│                                     og:*, and the build stamp the deploy verifies
 │                                     and FAILS the build on unverified claims.
 ├── src/
 │   ├── components/
@@ -80,13 +82,18 @@ kairven/
 │   └── favicon.svg
 ├── scripts/
 │   ├── smoke.mjs                   ← jsdom render + interaction harness
+│   ├── check-live.mjs              ← CLI: is production serving this commit?
+│   ├── live-assessment.mjs         ← pure verification logic (unit-tested)
 │   └── generate-og.mjs             ← regenerates the social card from site tokens
 ├── tests/
 │   ├── whatsapp.test.ts            ← routing, schema, scorecard payload, Cloud API
+│   ├── html.test.ts                ← token contract, no contact literals, build stamp
+│   ├── live-check.test.mjs         ← every deploy-verification failure mode
 │   └── content.test.ts             ← contact identity, leak score, no invented claims
 ├── .github/workflows/
 │   ├── ci.yml                      ← typecheck · lint · test · build · smoke
-│   └── deploy.yml                  ← Cloudflare Pages on push to main
+│   └── deploy.yml                  ← Cloudflare Pages; fails on a skipped deploy,
+│                                     then verifies production against the commit
 ├── index.html                      ← meta, OG, font preload, noscript, schema slot
 ├── vite.config.ts                  ← alias, plugins, manualChunks
 ├── vitest.config.ts                ← node environment, tests/**

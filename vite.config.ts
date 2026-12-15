@@ -4,9 +4,12 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import {auditEndpoint} from './vite.audit-plugin'
 import {schemaPlugin} from './vite.schema-plugin'
+import {htmlTokens} from './vite.html-plugin'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), schemaPlugin(), auditEndpoint()],
+  // Order matters: htmlTokens rewrites the document, schemaPlugin injects the
+  // JSON-LD into the same file. Both are idempotent and independent.
+  plugins: [react(), tailwindcss(), htmlTokens(), schemaPlugin(), auditEndpoint()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

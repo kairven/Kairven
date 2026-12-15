@@ -1,5 +1,5 @@
 import {ArrowRight, Radio} from 'lucide-react'
-import {CONSOLE_COLUMNS, CONSOLE_FEED, CONSOLE_LABEL, PIPELINE} from '@/data/content'
+import {CONSOLE_COLUMNS, CONSOLE_FEED, CONSOLE_LABEL, PIPELINE, SIGNAL_STAGES, stageOf} from '@/data/content'
 import {cn} from '@/lib/cn'
 import {SectionHeading} from './ui/SectionHeading'
 import {Reveal} from './ui/Reveal'
@@ -35,6 +35,15 @@ const KIND_LABEL = {
 export function OpsConsole() {
   const revealRef = useSectionReveal()
 
+  // Which states belong to which of the four stages above. Derived, never
+  // hand-written: the two diagrams cannot drift apart.
+  const stageRuns = SIGNAL_STAGES.map((stage) => {
+    const steps = PIPELINE.filter((step) => step.stage === stage.id)
+    const first = steps[0]?.index
+    const last = steps[steps.length - 1]?.index
+    return {stage, range: !first ? '' : first === last ? first : `${first}–${last}`}
+  }).filter((run) => run.range)
+
   return (
     <section
       ref={revealRef}
@@ -55,14 +64,30 @@ export function OpsConsole() {
           lede="Every hop from first message to follow-up is a state change in one ledger — not a screenshot pasted into a group chat."
         />
 
+        <Reveal delay={0.03}>
+          <p className="mt-6 max-w-2xl font-mono text-[0.66rem] leading-relaxed tracking-[0.04em] text-text-muted/70">
+            The same four stages as the system above, at proof altitude:{' '}
+            {stageRuns.map((run, i) => (
+              <span key={run.stage.id}>
+                {i > 0 && <span className="text-text-muted/30"> · </span>}
+                <span className="text-text-primary/80">{run.stage.title}</span>{' '}
+                <span className="tabular-nums">{run.range}</span>
+              </span>
+            ))}
+          </p>
+        </Reveal>
+
         {/* The path */}
         <Reveal delay={0.05}>
           <ol className="mt-12 grid gap-px overflow-hidden rounded-[var(--radius-panel)] border border-white/[0.07] bg-white/[0.06] sm:grid-cols-2 lg:grid-cols-4">
             {PIPELINE.map((step) => (
               <li key={step.index} className="bg-[#0a0a0d] p-5">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <span className="telemetry-tag tabular-nums">{step.index}</span>
-                  <ArrowRight className="size-3 text-text-muted/40" aria-hidden="true" />
+                  <span className="flex items-center gap-1.5 font-mono text-[0.55rem] tracking-[0.1em] text-text-muted/50 uppercase">
+                    <ArrowRight className="size-2.5" aria-hidden="true" />
+                    {stageOf(step).title}
+                  </span>
                 </div>
                 <p className="mt-3 text-[0.88rem] font-medium text-text-primary">{step.title}</p>
                 <p className="mt-1.5 text-[0.78rem] leading-relaxed text-text-muted">{step.detail}</p>

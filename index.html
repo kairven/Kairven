@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Short commit SHA of the build that produced this file. The deploy job
+         compares it against the commit it shipped; a mismatch means the upload
+         did not take, even when the request returns 200. -->
+    <meta name="kairven-build" content="{{BUILD_SHA}}" />
     <meta name="theme-color" content="#050507" />
     <meta name="color-scheme" content="dark" />
 
@@ -11,16 +15,16 @@
       name="description"
       content="Kairven builds the AI front desk, lead ledger and search presence that clinics, home services and local businesses run on — so an enquiry at 11:40pm becomes a booking, not a missed call."
     />
-    <link rel="canonical" href="https://kairven.com/" />
+    <link rel="canonical" href="{{SITE_URL}}/" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
 
-    <meta property="og:site_name" content="Kairven" />
+    <meta property="og:site_name" content="{{SITE_NAME}}" />
     <meta property="og:title" content="Kairven — your front desk never sleeps" />
     <meta
       property="og:description"
       content="An AI front desk that answers, qualifies and books on WhatsApp — with one ledger for every lead. Built for appointment-driven local businesses in India."
     />
-    <meta property="og:image" content="https://kairven.com/og-image.jpg" />
+    <meta property="og:image" content="{{SITE_URL}}/og-image.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -29,7 +33,7 @@
       content="Kairven — your front desk never sleeps. WhatsApp, lead ledger and search presence."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://kairven.com/" />
+    <meta property="og:url" content="{{SITE_URL}}/" />
     <meta property="og:locale" content="en_IN" />
 
     <meta name="twitter:card" content="summary_large_image" />
@@ -38,7 +42,7 @@
       name="twitter:description"
       content="An AI front desk that answers, qualifies and books on WhatsApp — with one ledger for every lead."
     />
-    <meta name="twitter:image" content="https://kairven.com/og-image.jpg" />
+    <meta name="twitter:image" content="{{SITE_URL}}/og-image.jpg" />
     <meta
       name="twitter:image:alt"
       content="Kairven — your front desk never sleeps. WhatsApp, lead ledger and search presence."
@@ -149,9 +153,9 @@
         <h2 style="font-size: 1.25rem; margin: 2rem 0 0.5rem; color: #f5f5f2">Free diagnostic</h2>
         <p>
           Send your name, your business and the single biggest leak in your lead flow to
-          <a href="mailto:sameer@kairvenhq.com" style="color: #d4ff00">sameer@kairvenhq.com</a>, call
-          <a href="tel:+917398948772" style="color: #d4ff00">+91 73989 48772</a> or message that number
-          on <a href="https://wa.me/917398948772" style="color: #d4ff00">WhatsApp</a>, and you get
+          <a href="mailto:{{SITE_EMAIL}}" style="color: #d4ff00">{{SITE_EMAIL}}</a>, call
+          <a href="{{SITE_PHONE_TEL}}" style="color: #d4ff00">{{SITE_PHONE}}</a> or message that number
+          on <a href="{{SITE_WA_URL}}" style="color: #d4ff00">WhatsApp</a>, and you get
           a written audit of your capture, response and follow-up path, plus the two changes that
           would recover the most bookings. No obligation.
         </p>
@@ -165,8 +169,8 @@
           This page uses JavaScript for its animations. Everything above works without it.<br />
           <a href="/privacy" style="color: #8a8a94">Privacy notice</a> ·
           <a href="/terms" style="color: #8a8a94">Terms</a> ·
-          <a href="mailto:sameer@kairvenhq.com" style="color: #8a8a94">sameer@kairvenhq.com</a>
-          · <a href="tel:+917398948772" style="color: #8a8a94">+91 73989 48772</a>
+          <a href="mailto:{{SITE_EMAIL}}" style="color: #8a8a94">{{SITE_EMAIL}}</a>
+          · <a href="{{SITE_PHONE_TEL}}" style="color: #8a8a94">{{SITE_PHONE}}</a>
         </p>
       </div>
     </noscript>

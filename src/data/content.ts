@@ -401,17 +401,35 @@ export const VERTICALS: readonly Vertical[] = [
  *  One enquiry, zero manual steps — the RevOps path
  * =========================================================================== */
 
-export type PipelineStep = {index: string; title: string; detail: string}
+/**
+ * The seven states are the four stages at proof altitude — each step names the
+ * stage it belongs to, so the page reads as one system seen twice (promise,
+ * then mechanics) rather than two competing diagrams. Without the mapping the
+ * repetition looked like filler; with it, the detail reads as evidence.
+ */
+export type PipelineStep = {
+  index: string
+  title: string
+  detail: string
+  /** Which of SIGNAL_STAGES this state belongs to. */
+  stage: (typeof SIGNAL_STAGES)[number]['id']
+}
 
 export const PIPELINE: readonly PipelineStep[] = [
-  {index: '01', title: 'Enquiry lands', detail: 'WhatsApp, missed call, form, DM or Google — one webhook, not five inboxes'},
-  {index: '02', title: 'Context assembled', detail: 'Returning customer, service history, location, time of day'},
-  {index: '03', title: 'Qualified', detail: 'Rule graph scores fit; ambiguous cases go to a human with context'},
-  {index: '04', title: 'Answered', detail: 'Real availability, pricing bands and service area — in seconds'},
-  {index: '05', title: 'Booked', detail: 'Written back to your live calendar; both sides confirmed'},
-  {index: '06', title: 'Followed up', detail: 'Reminders, no-show recovery and reactivation with stop rules'},
-  {index: '07', title: 'Recorded', detail: 'Every message and decision in one ledger, attributed to source'},
+  {index: '01', title: 'Enquiry lands', detail: 'WhatsApp, missed call, form, DM or Google — one webhook, not five inboxes', stage: 'capture'},
+  {index: '02', title: 'Context assembled', detail: 'Returning customer, service history, location, time of day', stage: 'capture'},
+  {index: '03', title: 'Qualified', detail: 'Rule graph scores fit; ambiguous cases go to a human with context', stage: 'qualify'},
+  {index: '04', title: 'Answered', detail: 'Real availability, pricing bands and service area — in seconds', stage: 'qualify'},
+  {index: '05', title: 'Booked', detail: 'Written back to your live calendar; both sides confirmed', stage: 'book'},
+  {index: '06', title: 'Followed up', detail: 'Reminders, no-show recovery and reactivation with stop rules', stage: 'retain'},
+  {index: '07', title: 'Recorded', detail: 'Every message and decision in one ledger, attributed to source', stage: 'retain'},
 ] as const
+
+/** Stage label for a pipeline step, so the UI never hardcodes the pairing. */
+export function stageOf(step: PipelineStep): {index: string; title: string} {
+  const stage = SIGNAL_STAGES.find((s) => s.id === step.stage)
+  return {index: stage?.index ?? '', title: stage?.title ?? ''}
+}
 
 /* ===========================================================================
  *  Diagnostic scorecard

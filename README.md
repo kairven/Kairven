@@ -38,6 +38,7 @@ the form returns a clear 503 — it does not fail silently.
 | `npm run lint` | ESLint (flat config: TS + react-hooks + jsx-a11y) |
 | `npm run test` | Vitest unit tests for the routing core |
 | `npm run smoke` | jsdom render + interaction test against the built bundle |
+| `npm run check:live` | Verify production is serving the build you think it is |
 | `npm run verify` | Everything above, in CI order |
 | `npm run og:image` | Regenerate the social card + touch icon (optional deps, see below) |
 
@@ -199,16 +200,44 @@ npx wrangler pages deploy dist --project-name=kairven
 ```
 
 Run that **from the repository root** so Wrangler finds `./functions`.
-`.github/workflows/deploy.yml` does the same on every push to `main` and skips
-cleanly if the Cloudflare secrets are absent.
 
-After deploying, verify the endpoint against production — this catches a missing
-Functions directory in one command:
+### The workflow will not lie to you
+
+`.github/workflows/deploy.yml` makes two guarantees, because the previous version
+failed at both:
+
+1. **A skip is a failure.** If `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID`
+   is missing, the job exits non-zero with the exact `gh secret set` commands.
+   Before, it logged a notice, skipped the upload and reported success — which is
+   how a merged site sat six days behind `main` without anyone noticing. To build
+   without deploying (forks, a secrets-less trial), dispatch it explicitly:
+
+   ```bash
+   gh workflow run deploy.yml -f dry_run=true
+   ```
+
+2. **The deploy is not done until production agrees.** The last step runs
+   `scripts/check-live.mjs`, which fetches the live site and asserts four things:
+
+   | Check | Catches |
+   | --- | --- |
+   | homepage 200 | the site being down entirely |
+   | `<meta name="kairven-build">` equals the short SHA just pushed | an edge cache still serving the previous release |
+   | served document's `mailto:` matches the built one | a stale or partially uploaded deploy |
+   | `GET /api/route-to-whatsapp` → **405** | `./functions` not uploaded — the form returning HTML instead of a `wa.me` link, with no error anywhere |
+
+### Verifying by hand
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' https://kairven.com/api/route-to-whatsapp
-# 405 = the Function is live. 200 with HTML = it is not, and the form is broken.
+npm run build                      # stamps <meta name="kairven-build" content="dev">
+npm run check:live                 # against https://kairven.com
+npm run check:live -- https://kairven.com $(git rev-parse --short HEAD) dist/index.html
 ```
+
+`node scripts/check-live.mjs <url> [sha] [dist/index.html]` exits non-zero on any
+failure, so it belongs in a smoke checklist as much as in CI. The logic it uses
+is pure and unit-tested in `tests/live-check.test.mjs` — a verifier that passes
+when the deploy failed is worse than no verifier.
 
 ---
 
