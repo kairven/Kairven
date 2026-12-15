@@ -14,8 +14,10 @@ import {
   CONSOLE_LABEL,
   PIPELINE,
   SCORECARD,
+  SIGNAL_STAGES,
   SITE,
   VERTICALS,
+  stageOf,
   leakScore,
   summariseAnswers,
   whatsappLink,
@@ -119,5 +121,19 @@ describe('the console is presented as a sample', () => {
   it('runs the enquiry through seven states', () => {
     expect(PIPELINE).toHaveLength(7)
     expect(PIPELINE.map((s) => s.index)).toEqual(['01', '02', '03', '04', '05', '06', '07'])
+  })
+
+  it('labels every state as one of the four stages, not a competing diagram', () => {
+    const stageIds = new Set(SIGNAL_STAGES.map((s) => s.id))
+    for (const step of PIPELINE) expect(stageIds.has(step.stage)).toBe(true)
+    expect(new Set(PIPELINE.map((s) => s.stage))).toEqual(
+      new Set(SIGNAL_STAGES.map((s) => s.id)),
+    )
+  })
+
+  it('resolves a state\'s stage to the same index and title used above', () => {
+    expect(stageOf(PIPELINE[0]!)).toEqual({index: '01', title: 'Capture'})
+    expect(stageOf(PIPELINE[4]!)).toEqual({index: '03', title: 'Book'})
+    expect(stageOf(PIPELINE[6]!)).toEqual({index: '04', title: 'Retain'})
   })
 })

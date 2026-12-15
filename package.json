@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "smoke:bundle": "esbuild src/main.tsx --bundle --format=iife --outfile=.smoke/bundle.js --loader:.css=empty --alias:@=./src --define:import.meta.env='{\"DEV\":true,\"PROD\":false,\"MODE\":\"development\",\"BASE_URL\":\"/\"}' --define:process.env.NODE_ENV='\"development\"' --jsx=automatic --log-level=warning",
     "smoke": "node scripts/smoke.mjs",
+    "check:live": "node scripts/check-live.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run smoke:bundle && npm run smoke",
     "og:image": "node scripts/generate-og.mjs"
   },
@@ -35,7 +36,6 @@
     "@gsap/react": "^2.1.2",
     "@radix-ui/react-dialog": "^1.3.1",
     "@radix-ui/react-toggle-group": "^1.2.1",
-    "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "gsap": "^3.12.7",
     "lenis": "^1.3.11",

@@ -29,6 +29,7 @@
     "tests",
     "vite.config.ts",
     "vite.audit-plugin.ts",
+    "vite.html-plugin.ts",
     "vite.schema-plugin.ts",
     "vitest.config.ts"
   ]

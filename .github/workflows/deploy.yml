@@ -7,10 +7,24 @@ name: Deploy to Cloudflare Pages
 # working directory. Deploying with a different CWD (or relying on api/) uploads
 # static assets with no Functions, and /api/route-to-whatsapp then falls through
 # _redirects to index.html — the lead form breaks with no error anywhere.
+#
+# Two rules this file follows, both learned the hard way:
+#
+#   1. A skip is never a success. If the Cloudflare secrets are missing the job
+#      FAILS (unless you dispatch it with dry_run), because a green deploy that
+#      uploaded nothing is how a merged site sits stale for a week unnoticed.
+#   2. The deploy is not done until production is checked. The last step fetches
+#      the live site and compares its build stamp with the commit that was just
+#      pushed, and probes the API route for its 405.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and test without deploying or failing on missing credentials'
+        type: boolean
+        default: false
 
 concurrency:
   group: pages-production
@@ -20,11 +34,14 @@ permissions:
   contents: read
   deployments: write
 
+env:
+  PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://kairven.com' }}
+
 jobs:
   deploy:
     name: Build and deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
@@ -40,27 +57,51 @@ jobs:
         run: npm run typecheck && npm run lint && npm run test
 
       # `build` is `tsc --noEmit && vite build`, so a type error fails the deploy.
+      # The SHA is stamped into <meta name="kairven-build"> so production can be
+      # verified against this exact commit.
       - name: Build
+        env:
+          KAIRVEN_BUILD_SHA: ${{ github.sha }}
         run: npm run build
 
-      - name: Verify Functions directory is present
+      - name: Verify build artefacts
         run: |
           set -euo pipefail
           test -f functions/api/route-to-whatsapp.ts
           test -f dist/index.html
+          # The HTML token plugin must have run: an unreplaced token or a missing
+          # stamp here means the document shipped without its contact details.
+          if grep -q '{{[A-Z0-9_]*}}' dist/index.html; then
+            echo "::error::dist/index.html still contains unreplaced tokens"
+            grep -o '{{[A-Z0-9_]*}}' dist/index.html | sort -u
+            exit 1
+          fi
+          grep -q "name=\"kairven-build\" content=\"${GITHUB_SHA:0:7}\"" dist/index.html \
+            || { echo "::error::build stamp missing or does not match ${GITHUB_SHA:0:7}"; exit 1; }
 
-      - name: Check Cloudflare credentials
+      - name: Require Cloudflare credentials
         id: creds
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          set -euo pipefail
           if [ -n "${CF_TOKEN}" ] && [ -n "${CF_ACCOUNT}" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping deploy — add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to repository secrets."
+            exit 0
           fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "::notice::Dry run — skipping deploy because Cloudflare credentials are absent."
+            exit 0
+          fi
+          echo "::error::Deploy blocked: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set."
+          echo "Add them under Settings → Secrets and variables → Actions, then re-run this job:"
+          echo "  gh secret set CLOUDFLARE_API_TOKEN --repo ${{ github.repository }}"
+          echo "  gh secret set CLOUDFLARE_ACCOUNT_ID  --repo ${{ github.repository }}"
+          echo "Until then \`main\` is NOT live. This failure is intentional: a skipped"
+          echo "deploy must not report success. Dispatch with dry_run=true to build only."
+          exit 1
 
       - name: Deploy
         if: steps.creds.outputs.ready == 'true'
@@ -70,3 +111,13 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # Run from the repo root so Wrangler finds ./functions.
           command: pages deploy dist --project-name=kairven
+
+      # Fails the job when the upload did not take, the Functions directory was
+      # dropped, or the edge is still serving the previous release.
+      - name: Verify production
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          CHECK_LIVE_ATTEMPTS: '6'
+          CHECK_LIVE_DELAY_MS: '10000'
+        run: node scripts/check-live.mjs "$PRODUCTION_URL" "$GITHUB_SHA" dist/index.html

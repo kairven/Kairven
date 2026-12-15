@@ -197,6 +197,13 @@ check('JSON-LD includes FAQPage', /"@type":"FAQPage"/.test(html))
 check('JSON-LD includes offers', /"@type":"Offer"/.test(html))
 check('JSON-LD includes organization', /"@type":"ProfessionalService"/.test(html))
 check('OG image exists in public/', existsSync('public/og-image.jpg'))
+check('no unreplaced html tokens in dist', !/\{\{[A-Z0-9_]+\}\}/.test(html))
+check('dist carries the build stamp', /name="kairven-build" content="[^"]+"/.test(html))
+check('dist noscript carries the real mailbox', /mailto:sameer@kairvenhq\.com/.test(html))
+check(
+  'canonical url comes from SITE, not a literal',
+  /<link rel="canonical" href="https:\/\/kairven\.com\/" \/>/.test(html),
+)
 check('apple touch icon exists', existsSync('public/apple-touch-icon.png'))
 check('noscript fallback has pricing', /Signal\s+—\s+₹24,000\/mo/.test(html))
 
@@ -229,6 +236,8 @@ const waited = await waitFor(() => doc.getElementById('console'), 2500)
 check('console section lazy-loads', !!waited)
 const consoleText = doc.getElementById('console')?.textContent ?? ''
 check('console is labelled as a sample', /Sample workspace/i.test(consoleText))
+check('console names the parent stage for its states', /Capture/.test(consoleText) && /Qualify/.test(consoleText))
+check('console states the two-altitude mapping', /proof altitude/i.test(consoleText))
 check('console shows no client names', !/Sharma|FitZone|Elite Agency/.test(consoleText))
 
 try {
