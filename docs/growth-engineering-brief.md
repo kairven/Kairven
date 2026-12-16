@@ -6,6 +6,9 @@ another beautiful page that Google and ChatGPT cannot read.
 
 **Hand over:** this whole file. The copy-paste prompt is §2.
 
+**Revision 6 (2026-12-16):** per-route `_redirects` rules removed and the SPA fallback moved into
+`functions/_middleware.ts` (§0.3), with the Functions-quota cost written down. `www` closed.
+
 **Revision 4 (2026-12-16):** the `_redirects` host-level rule I proposed in rev 3 was wrong —
 Pages requires a file path as a rule source, so it would have been silently ignored. Replaced with
 `functions/_middleware.ts` (`server/www.ts` + 10 unit tests, shipped in this repo), and the 3-for-3
@@ -36,7 +39,7 @@ These are measurements, not opinions. Re-run them before and after every phase.
 | --- | --- | --- | --- |
 | 1 | Fetch `https://kairvenhq.com/services` | Returns **the homepage document** — same `<title>`, same hero, final URL `/` | Nine of the ten sitemap URLs are duplicates of `/`. Google indexes one, ignores nine. |
 | 2 | Fetch `https://kairvenhq.com/pricing` | Same homepage document again | `/pricing` does not exist as a document. Nothing to rank. |
-| 3 | Fetch a path that cannot exist: `/zzz-no-such-page-7f3a` | **200 with the homepage**, requested path preserved | Proves a catch-all serves every path — and that it is **not** the `/*` rule in `_redirects`, which is dropped at build time (see §0.1) |
+| 3 | Fetch a path that cannot exist: `/zzz-no-such-page-7f3a` | **200 with the homepage**, requested path preserved | Fallback confirmed. Now owned by `functions/_middleware.ts`, which is unit-tested — see §0.3 |
 | 4 | Final URL reported for `/services`, `/pricing`, `/about` | `/` in all three; the nonsense path kept its own | Systematic: every published route **redirects** to the homepage, while unknown paths 200 it. A 301 consolidates the nine; Google deindexes them. Two different bugs, one cause |
 | 5 | Homepage fetched three times | Hero counters differ every time: `17/7 → 13/7 → 25/7`, `44s → 33s → 64s` | Content is randomised at render time. Not citable, not stable |
 | 6 | `https://kairvenhq.com/robots.txt` | Real file, `Sitemap:` line correct, blocks nothing | ✅ Correct. Keep it. |
@@ -102,7 +105,7 @@ Right now it returns `200`. That single number is the phase-1 gate; a code revie
 
 ---
 
-### 0.2 `www` — DNS done, consolidation outstanding
+### 0.2 `www` — closed
 
 | Item | State |
 | --- | --- |
@@ -164,6 +167,28 @@ curl -sI https://kairvenhq.com/ | grep -iE '^(HTTP|location)'
 # want: 200, no Location — no loop
 ```
 
+
+### 0.3 The routing fix, and its cost
+
+The nine per-route rules are gone and the fallback moved to `functions/_middleware.ts`, which:
+
+1. redirects `www` → apex (301 for GET/HEAD, 308 otherwise);
+2. excludes everything under `/api` from the document path, so a missing API route stays a
+   JSON 404 rather than becoming HTML;
+3. calls `context.next()` **first**, so real assets keep the `_headers` that `_headers` applies
+   to asset responses — intercepting `/` in middleware would make every page a Function response
+   and strip CSP, HSTS and `X-Content-Type-Options` site-wide with nothing red to show for it;
+4. synthesises the shell only for a navigation that genuinely 404s.
+
+**Cost, and where to find it at 23:50 UTC.** A root `_middleware.ts` puts *every* request on the
+Functions path, billed against the Workers Free 100,000-requests/day allowance (resets 00:00 UTC).
+Production has `fail_open: true`, so on exhaustion static assets keep serving and only the
+synthesised shell paths revert to 404 — the nav bug returns quietly, not an outage. Prerendering
+removes the exposure entirely: once each route emits `dist/<route>/index.html`, those requests are
+static assets again and never reach the middleware.
+
+**State it plainly in any PR:** this fixes routing. It does not make a single page indexable. All
+ten routes still return the same empty shell until §2 phase 1.
 
 ## 1. What each acronym actually requires
 

@@ -1,20 +1,22 @@
-# Single-page site. Pages Functions (/api/*) are evaluated before static routing,
-# so these rules only ever catch document requests — which keeps shared deep
-# links like /#pricing and /privacy working on a cold load.
+# Host-level rules only. The SPA fallback lives in functions/_middleware.ts.
+#
+# WHY THERE ARE NO PER-ROUTE RULES HERE ANY MORE
+#
+# A rule of the form `/services  /index.html  200` does not rewrite: Cloudflare
+# Pages canonicalises the resolved index.html back to the directory root and
+# answers with a 301 to "/". Measured: /audit and /services both report a final
+# URL of "/", while /Services (no rule match — matching is case-sensitive) keeps
+# its URL and renders the correct page. Every internal link uses the lowercase
+# form, so those nine rules were sending every nav click to the homepage and
+# telling Google the nine URLs were the homepage.
+#
+# Removing them is half the fix; the other half is `functions/_middleware.ts`,
+# which calls next() first (so real assets keep their `_headers`) and only
+# synthesises the shell when the asset layer genuinely has nothing.
+#
+# The catch-all below is kept as a belt-and-braces path for the same behaviour.
+# It is not required — the middleware covers the case where Pages ignores it —
+# but it is harmless, and the two agree.
 
-# Every document route is served the same shell and rendered client-side by
-# src/App.tsx. Listed explicitly rather than leaning on the catch-all: these are
-# the ten URLs the domain already had indexed, and a route that silently falls
-# through to "/" is a soft-404.
-/services  /index.html  200
-/pricing   /index.html  200
-/work      /index.html  200
-/about     /index.html  200
-/audit     /index.html  200
-/contact   /index.html  200
-/faq       /index.html  200
-/privacy   /index.html  200
-/terms     /index.html  200
-
-# SPA fallback. Keep last.
+# No per-route rules. See above.
 /*  /index.html  200

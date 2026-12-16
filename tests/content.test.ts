@@ -159,12 +159,27 @@ describe('the public domain', () => {
     expect(robots).toContain(`Sitemap: ${SITE.url}/sitemap.xml`)
   })
 
-  it('routes every advertised page instead of falling through to home', () => {
-    const redirects = readFileSync('public/_redirects', 'utf8')
-    for (const path of SITE_PATHS.slice(1)) {
-      expect(redirects, `${path} is in the sitemap but not routed`).toContain(
-        `${path}`,
-      )
-    }
+  it('carries no per-route rewrite rules', () => {
+    // A rule like `/services  /index.html  200` is NOT a rewrite on Pages: the
+    // resolved index.html is canonicalised back to the directory root and the
+    // request is answered with a 301 to "/". Measured on production — /audit and
+    // /services both end up at "/", while /Services (no rule match, matching is
+    // case-sensitive) keeps its URL and renders the right page. Every nav link is
+    // lowercase, so those rules were sending every click to the homepage.
+    //
+    // The fallback belongs in functions/_middleware.ts, where it has tests.
+    const rules = readFileSync('public/_redirects', 'utf8')
+      .split('\n')
+      .filter((line) => line.trim() && !line.trim().startsWith('#'))
+      .map((line) => line.trim())
+
+    expect(rules, 'only the catch-all may remain').toEqual(['/*  /index.html  200'])
+  })
+
+  it('answers an unknown document path from the middleware', () => {
+    const middleware = readFileSync('functions/_middleware.ts', 'utf8')
+    expect(middleware).toContain('context.next()')
+    expect(middleware).toMatch(/wantsDocument/)
+    expect(middleware).toMatch(/isApiPath/)
   })
 })
