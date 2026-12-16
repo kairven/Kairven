@@ -1,22 +1,24 @@
-# Host-level rules only. The SPA fallback lives in functions/_middleware.ts.
+# No rules. Every URL this site serves is a file that exists.
 #
-# WHY THERE ARE NO PER-ROUTE RULES HERE ANY MORE
+# Two approaches have been tried in this file, and both were wrong in opposite
+# directions. Both are recorded so nobody re-derives them.
 #
-# A rule of the form `/services  /index.html  200` does not rewrite: Cloudflare
-# Pages canonicalises the resolved index.html back to the directory root and
-# answers with a 301 to "/". Measured: /audit and /services both report a final
-# URL of "/", while /Services (no rule match — matching is case-sensitive) keeps
-# its URL and renders the correct page. Every internal link uses the lowercase
-# form, so those nine rules were sending every nav click to the homepage and
-# telling Google the nine URLs were the homepage.
+# 1. A per-route rewrite — `/services  /index.html  200`, and eight more.
+#    Pages canonicalises a resolved index.html back to the directory root and
+#    answers 301 to "/", so every nav click landed on the homepage and Google was
+#    told the nine URLs were the homepage. Removed in #7.
 #
-# Removing them is half the fix; the other half is `functions/_middleware.ts`,
-# which calls next() first (so real assets keep their `_headers`) and only
-# synthesises the shell when the asset layer genuinely has nothing.
+# 2. A catch-all SPA fallback — `/*  /index.html  200`. Correct while the routes
+#    had no documents of their own; they all do now. Measured on the #9 preview
+#    deployment: with this rule in place, `GET /zzz-path-probe-991` returned the
+#    complete homepage with a 200 — 118 KB of duplicate copy under any invented URL.
 #
-# The catch-all below is kept as a belt-and-braces path for the same behaviour.
-# It is not required — the middleware covers the case where Pages ignores it —
-# but it is harmless, and the two agree.
-
-# No per-route rules. See above.
-/*  /index.html  200
+#    The middleware's shell-synthesis branch was already dead code behind this rule:
+#    the rule made the asset layer answer 200, so the middleware's 404 branch never
+#    ran. Deleting the middleware branch alone changed nothing observable. Deleting
+#    this line is what makes an unknown path a real 404.
+#
+# A LOCAL RUN CANNOT ANSWER THIS. `wrangler pages dev` reports this rule as an
+# infinite loop and ignores it, so `/zzz` returns 404 locally whether or not the
+# rule is present — a green local check proves nothing here. The preview alias is
+# the only environment that tells the truth.

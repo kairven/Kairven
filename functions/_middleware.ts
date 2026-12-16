@@ -1,66 +1,67 @@
 /**
- * Pages middleware — runs before every Function and every asset.
+ * Pages middleware — runs before every Function and every request for an asset.
  *
- * Two jobs, in this order, and the order is the whole design:
+ * One job now: send the `www` host to the canonical apex (see `server/www.ts`
+ * for why this cannot be a `_redirects` rule — Pages requires a rule's source to
+ * be a file path, so a host-level source is silently ignored).
  *
- *   1. Send the `www` host to the canonical apex (see server/www.ts for why
- *      this cannot be a `_redirects` rule).
- *   2. Answer an unknown *document* path with the SPA shell.
+ * Everything else is `context.next()`: the asset layer answers, and a miss is a
+ * real 404.
  *
- * WHY THE ASSET LAYER RUNS FIRST
+ * WHY THE SHELL FALLBACK IS GONE
  *
- * An earlier version of this file returned the shell for anything whose
- * `Accept` header mentioned HTML. That would have shipped a silent security
- * regression: `_headers` attach to **static asset responses**, so intercepting
- * `/` in middleware converts it into a Function response and strips CSP, HSTS,
- * `Referrer-Policy`, `X-Content-Type-Options` and the HTML cache-control from
- * every page at once — with no failing test to show for it. A browser
- * navigating to `/robots.txt` would also have received the shell, while `curl`
- * (which sends a wildcard accept header) got the real file and reported success.
+ * This file used to synthesise the SPA shell for an unknown *document* path. That
+ * existed because the ten routes had no documents of their own — every one of them
+ * was `/index.html` behind a rewrite, so a deep link had nothing to resolve to.
  *
- * So: `context.next()` answers first, and the shell is synthesised only on a
- * miss. Real files keep their headers; only paths that do not exist become
- * Function responses.
+ * `scripts/prerender.mjs` now writes a document per route, so the reason is gone.
+ * What the fallback had become was worse than the gap it filled: it served the
+ * complete homepage — 118 KB of real copy, headings and prices — under any URL a
+ * crawler or a scraper invented, with a 200 on it. An unbounded duplicate of the
+ * best page on the site is not a soft-404; it is a duplicate-content surface that
+ * grows with every invented URL.
  *
- * TWO HARD EXCLUSIONS
+ * Measured on production before this change:
  *
- *   · Anything under /api is never a document. Answering a missing API path with the shell
- *     and a 200 is HTML where the client expects JSON — the silent lead-loss bug
- *     this codebase has fixed twice.
- *   · A 404 for a script's wildcard request (`/missing.js`, `/data.json`) stays a
- *     404. Only a navigation gets a document.
+ *   GET /zzz-path-probe-991   →  200 + the full homepage document
+ *   GET /services             →  200 + the services document
  *
- * COST, stated where someone will find it at 23:50 UTC: a root `_middleware.ts`
- * puts *every* request on the Functions path, which is billed against the
- * Workers Free 100,000-requests/day allowance. Production has `fail_open: true`,
- * so when the allowance is exhausted static assets keep being served and only
- * the synthesised shell paths — `/services`, `/pricing` and the rest — revert to
- * 404. Degraded, not down, and it disappears entirely once each route emits its
- * own `dist/<route>/index.html` (brief §2 phase 1).
+ * After it, the first is a 404 and the second is untouched.
+ *
+ * WHAT WAS DELIBERATELY KEPT
+ *
+ * `context.next()` still runs first, and there is no request inspection at all.
+ * The earlier version that inspected `Accept` was a security regression waiting to
+ * happen: `_headers` attach to **static asset responses**, so answering `/` in
+ * middleware converts it into a Function response and strips CSP, HSTS,
+ * `Referrer-Policy`, `X-Content-Type-Options` and the HTML cache-control from every
+ * page at once, with nothing red to show for it.
+ *
+ * The `/api` exclusion went with the fallback — there is no longer a branch that can
+ * put HTML where JSON is expected — but `tests/middleware.test.ts` keeps asserting
+ * the JSON content type on API misses, and `tests/content.test.ts` asserts this file
+ * contains no documented fallback. Both are guards against this code coming back,
+ * not descriptions of the code that is here.
+ *
+ * COST, stated where someone will find it at 23:50 UTC: a root `_middleware.ts` puts
+ * every request on the Functions path, billed against the Workers Free
+ * 100,000-requests/day allowance. `public/_routes.json` keeps `/assets/*`,
+ * `/fonts/*` and the icons off it, so a page view costs one invocation rather than
+ * a dozen — modelled from the request count, not measured; see brief §0.4.
+ * Production has `fail_open: true`, so on exhaustion assets keep serving.
+ *
+ * The endgame is to delete this file: once the `www` redirect exists as a
+ * zone-level rule, nothing here has a job, and `_routes.json` narrows to `/api/*`.
  */
 import {redirectFor} from '../server/www'
 
 type MiddlewareContext = {
   request: Request
-  env: {ASSETS: {fetch(request: Request): Promise<Response>}}
   next(): Promise<Response>
 }
 
-/** A request a person navigated to, rather than one a script made. */
-function wantsDocument(request: Request): boolean {
-  if (request.method !== 'GET' && request.method !== 'HEAD') return false
-  return (request.headers.get('accept') ?? '').toLowerCase().includes('text/html')
-}
-
-/** `/api` and everything under it belongs to the JSON contract, never the shell. */
-function isApiPath(pathname: string): boolean {
-  return pathname === '/api' || pathname.startsWith('/api/')
-}
-
 export const onRequest = async (context: MiddlewareContext): Promise<Response> => {
-  const url = new URL(context.request.url)
-
-  // 1. Canonical host, before anything can answer.
+  // Canonical host, before anything can answer.
   const redirect = redirectFor(context.request)
   if (redirect) {
     return new Response(null, {
@@ -69,23 +70,6 @@ export const onRequest = async (context: MiddlewareContext): Promise<Response> =
     })
   }
 
-  // 2. The API answers as itself, including its 404s.
-  if (isApiPath(url.pathname)) return context.next()
-
-  // 3. Assets first: real files keep their `_headers` and their content type.
-  const response = await context.next()
-  if (response.status !== 404) return response
-
-  // 4. Only an unknown document gets the shell.
-  if (!wantsDocument(context.request)) return response
-
-  const shell = await context.env.ASSETS.fetch(
-    new Request(new URL('/index.html', url), {method: 'GET', headers: context.request.headers}),
-  )
-  if (shell.status !== 200) return response
-
-  return new Response(shell.body, {
-    status: 200,
-    headers: new Headers(shell.headers),
-  })
+  // Everything else belongs to the asset layer, including its 404s.
+  return context.next()
 }
