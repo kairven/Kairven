@@ -1,5 +1,5 @@
 import {ArrowLeft} from 'lucide-react'
-import {SITE} from '@/data/content'
+import {CONTACT, SITE} from '@/data/content'
 
 /**
  * Privacy notice and terms.
@@ -61,88 +61,153 @@ function Privacy() {
       <Section title="Who is responsible">
         <p>
           {SITE.name} is a sole proprietorship operated by {SITE.founder}, {SITE.locality},{' '}
-          {SITE.region} {SITE.postalCode}, India. For anything in this notice — including data
-          requests and complaints — write to{' '}
+          {SITE.region} {SITE.postalCode}, India — MSME {CONTACT.udyam}. For anything in this notice,
+          including data requests and complaints, write to{' '}
           <a className="text-volt underline underline-offset-2" href={`mailto:${SITE.email}`}>
             {SITE.email}
           </a>
-          . That address reaches the founder directly and is the grievance channel for the purposes
-          of India’s Digital Personal Data Protection Act, 2023.
+          . That address reaches the founder directly and is the grievance channel under India’s
+          Digital Personal Data Protection Act, 2023; it is also the contact for every other
+          jurisdiction named below.
+        </p>
+        <p>
+          Under the DPDP Act we act as the <strong>Data Fiduciary</strong> for the information you
+          submit here. Under the UK and EU GDPR we are the <strong>controller</strong>. Under
+          Australia’s Privacy Act 1988 we are the <strong>APP entity</strong>.
         </p>
       </Section>
 
       <Section title="What the diagnostic form collects">
         <p>
-          When you submit the free diagnostic form we receive: your name, your business name, the
-          description of your biggest lead-flow problem, and a short tag identifying which button on
-          the site you used (for example <code>hero</code> or <code>pricing</code>). We also record
-          the IP address of the request for a few minutes, solely to rate-limit abuse of the
-          endpoint.
+          When you submit the free diagnostic we receive: your name, your business name, the
+          description of your biggest lead-flow problem, and a short tag identifying which button
+          opened the form (for example <code>hero</code> or <code>pricing</code>).
         </p>
         <p>
-          We do not set cookies, we do not load analytics, advertising pixels, session recorders or
-          third-party fonts, and we do not build a profile of your visit. Nothing on this site tracks
-          you across other websites.
+          If you run the four-question scorecard before submitting, we also receive the{' '}
+          <strong>options you selected</strong> (for example <code>after_hours:later</code>) and the
+          resulting <strong>0–100 score</strong>. Those answers are computed in your browser from what
+          you selected — nothing about your website is scanned or fetched — and they are sent only
+          when you choose to submit the contact form. The score is advisory: it does not produce legal
+          or similarly significant effects, and our reply is written by a person.
+        </p>
+        <p>
+          We record the IP address of the request for a few minutes, solely to rate-limit abuse of the
+          endpoint. We do not set cookies, and we do not load analytics, advertising pixels, session
+          recorders or third-party fonts. Nothing here tracks you across other websites.
         </p>
       </Section>
 
       <Section title="Where it goes">
         <p>
           The form is sent to our own server, which returns a WhatsApp link your browser opens. The
-          message you send lands in our WhatsApp Business inbox, operated by Meta Platforms. That
-          means the content of your message is processed by WhatsApp under its own terms in addition
-          to this notice. Our site and the endpoint are hosted by Cloudflare.
+          message you send lands in our WhatsApp Business inbox, operated by Meta Platforms, so its
+          content is also processed by WhatsApp under its own terms. Our site and the endpoint are
+          hosted by Cloudflare. If we work together, project details move into our CRM.
         </p>
         <p>
-          We do not sell your details, we do not rent lists, and we do not add you to a newsletter.
+          We do not sell your details, we do not share them for cross-context behavioural advertising,
+          we do not rent lists, and we do not add you to a newsletter. There is nothing to opt out of
+          because there is no sale or share to opt out of.
+        </p>
+      </Section>
+
+      <Section title="International transfers">
+        <p>
+          {SITE.name} operates from India and works with clients in India, the Gulf, the United
+          Kingdom, the European Union, Australia and North America. Meta and Cloudflare may process
+          the data described above outside your country, including in the United States. Where a
+          transfer requires safeguards, we rely on the provider’s standard contractual clauses and
+          equivalent transfer terms. You can ask us which providers are involved at any time.
         </p>
       </Section>
 
       <Section title="Why we hold it, and for how long">
         <p>
-          We use the details only to reply to your request and to follow up on that conversation. If
-          we do not go on to work together, the request is deleted within 24 months. If we do work
-          together, the engagement agreement sets the retention period for project records.
+          We use the details only to reply to your request, prepare the audit you asked for, and
+          follow up on that conversation. If we do not go on to work together, the request and the
+          conversation are deleted within 24 months. If we do work together, the engagement agreement
+          sets the retention period for project records, and statutory retention rules for invoices
+          apply.
         </p>
         <p>
-          If you are in the EU or UK, our lawful basis is your consent (given by submitting the form)
-          and our legitimate interest in answering a business enquiry. You can withdraw consent at
-          any time by emailing us, and we will delete the request.
+          Our lawful bases are: <strong>consent</strong>, given by submitting the form (DPDP Act;
+          UK/EU GDPR Article 6(1)(a)); our <strong>legitimate interests</strong> in answering a
+          business enquiry and in preventing abuse of the endpoint (GDPR Article 6(1)(f)); and, where
+          we are already in a contract with you, performance of that contract (Article 6(1)(b)). You
+          can withdraw consent at any time by emailing us, without affecting processing already
+          carried out.
         </p>
       </Section>
 
       <Section title="Your rights">
         <p>
-          You can ask for a copy of what we hold about you, ask us to correct it, ask us to delete
-          it, or withdraw your consent to us processing it. Email{' '}
+          Wherever you are, you can ask for a copy of what we hold, ask us to correct it, ask us to
+          delete it, or withdraw your consent. Email{' '}
           <a className="text-volt underline underline-offset-2" href={`mailto:${SITE.email}`}>
             {SITE.email}
           </a>{' '}
-          with “Data request” in the subject line. We respond within 30 days. If you are not happy
-          with the response you can escalate to the Data Protection Board of India, or in the EU/UK
-          to your local supervisory authority.
+          with “Data request” in the subject line. We respond within 30 days and do not charge for a
+          first request.
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>India (DPDP Act 2023)</strong> — access, correction, erasure and grievance
+            redressal. Unresolved complaints can be taken to the Data Protection Board of India.
+          </li>
+          <li>
+            <strong>United Kingdom (UK GDPR)</strong> — access, rectification, erasure, restriction,
+            portability and objection, plus the right to withdraw consent. You may complain to the
+            Information Commissioner’s Office (ICO).
+          </li>
+          <li>
+            <strong>European Union (GDPR)</strong> — the same rights, and the right to complain to the
+            supervisory authority in your member state.
+          </li>
+          <li>
+            <strong>Australia (Privacy Act 1988 and the APPs)</strong> — access, correction, and
+            complaint to the Office of the Australian Information Commissioner (OAIC).
+          </li>
+          <li>
+            <strong>United States, including California (CCPA/CPRA)</strong> — to know what is
+            collected, to delete, to correct, and to be free from discrimination for exercising those
+            rights. We do not sell or share personal information as those terms are defined, so there
+            is no opt-out to exercise. California residents may contact the California Privacy
+            Protection Agency or the Attorney General.
+          </li>
+        </ul>
+        <p>
+          We may ask for enough information to verify that a request relates to you — typically
+          replying from the same WhatsApp thread or email address — before acting on it.
         </p>
       </Section>
 
       <Section title="Security">
         <p>
-          The form posts to a server-side endpoint over HTTPS; the destination number is held as a
-          server secret and is never included in the site’s JavaScript bundle. Access to request
-          data is limited to the people who answer enquiries.
+          The form posts to a server-side endpoint over HTTPS. The destination WhatsApp number is held
+          as a server secret and is never included in the site’s JavaScript bundle; the link is
+          generated per request. Access to enquiries is limited to the people who answer them.
         </p>
       </Section>
 
       <Section title="Children">
         <p>
           The service is for businesses. It is not directed at anyone under 18, and we do not
-          knowingly collect their data.
+          knowingly collect their data. If you believe a minor has submitted information, email us and
+          we will delete it.
         </p>
       </Section>
 
       <Section title="Changes">
         <p>
-          If this notice changes materially we update the date at the top. Continued use of the
-          diagnostic form after a change means you accept the updated notice.
+          If this notice changes materially we update the date at the top of the page. Continued use
+          of the diagnostic form after a change means you accept the updated notice.
+        </p>
+        <p className="font-mono text-[0.72rem] leading-relaxed tracking-[0.02em] text-text-muted/60">
+          Draft pending counsel review. This notice describes what the code actually does — fields,
+          destinations, retention and providers — and is written to be accurate rather than
+          exhaustive. It has not been reviewed by a lawyer, and it is not legal advice. Have it
+          reviewed before treating it as load-bearing.
         </p>
       </Section>
     </>
@@ -207,6 +272,14 @@ function Terms() {
         <p>
           These terms and any engagement are governed by the laws of India, and the courts at{' '}
           {SITE.locality}, {SITE.region} have exclusive jurisdiction.
+        </p>
+      </Section>
+
+      <Section title="Consumer rights">
+        <p>
+          Nothing in these terms excludes or limits any right you have under mandatory consumer law
+          in your own country — including the United Kingdom, the European Union and Australia —
+          where that law applies to you and cannot be waived by agreement.
         </p>
       </Section>
 

@@ -276,15 +276,27 @@ To publish a real result: get written permission, add the entry to
 ## Legal pages
 
 `/privacy` and `/terms` are real, linkable URLs rendered by `src/App.tsx` from
-`src/components/Legal.tsx`. The privacy notice describes what this codebase
-actually does: three form fields plus a source tag, an IP held briefly for rate
+`src/components/Legal.tsx`. The notice describes what this codebase actually
+does: three contact fields, a source tag, the four scorecard answers and the
+resulting 0–100 score when the visitor runs them, an IP held briefly for rate
 limiting, no cookies, no analytics, no pixels, delivery via WhatsApp, hosting on
 Cloudflare, 24-month retention, and an email channel for data requests.
 
+It is written for **four regimes at once**, because the business sells into
+India, the UK, the EU, the Gulf, Australia and North America: the DPDP Act 2023
+(with the Data Protection Board as the escalation path), UK GDPR and the ICO, EU
+GDPR and the member-state authorities, the Privacy Act 1988 and the OAIC, and
+CCPA/CPRA rights for California — plus an international-transfers section naming
+Meta and Cloudflare. `/terms` keeps a consumer-rights carve-out so the Indian
+governing-law clause cannot be read as waiving non-excludable rights elsewhere.
+
+Each of those is asserted in `scripts/smoke.mjs`, so deleting a regime from the
+notice fails the build.
+
 **If you add analytics, a CRM sync or an email list, update that file in the same
-commit** — the notice is a description of the system, not marketing copy. Have
-counsel review the retention period and the DPDP Act grievance wording before
-launch.
+commit** — the notice is a description of the system, not marketing copy. It is
+still marked *draft pending counsel review*, which is accurate: it has not been
+reviewed by a lawyer.
 
 ---
 

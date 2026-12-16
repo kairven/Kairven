@@ -285,6 +285,25 @@ const privacy = await mountPage('http://localhost:5173/privacy')
 const ptext = privacy.doc.body.textContent ?? ''
 check('/privacy renders the notice', /Privacy notice/i.test(ptext))
 check('/privacy mentions the data collected', /name, your business name/i.test(ptext))
+// The site sells into IN/US/UK/AU. A notice that names only one regime is a gap
+// that would only surface in a dispute, so each one is asserted here.
+check('/privacy covers India (DPDP)', /Digital Personal Data Protection Act/i.test(ptext))
+check('/privacy covers the UK (UK GDPR + ICO)', /UK GDPR/i.test(ptext) && /ICO\b/.test(ptext))
+check('/privacy covers the EU (GDPR)', /European Union \(GDPR\)|GDPR/i.test(ptext))
+check(
+  '/privacy covers Australia (Privacy Act 1988 + OAIC)',
+  /Privacy Act 1988/i.test(ptext) && /OAIC/.test(ptext),
+)
+check('/privacy covers California (CCPA/CPRA)', /CCPA\/CPRA/i.test(ptext))
+check('/privacy names the cross-border transfer', /International transfers|standard contractual clauses/i.test(ptext))
+check(
+  '/privacy discloses the scorecard answers and score',
+  /four-question scorecard/i.test(ptext) && /0–100 score/i.test(ptext),
+)
+check(
+  '/privacy states the score is not automated decision-making',
+  /does not produce legal|advisory/i.test(ptext),
+)
 check('/privacy has a main landmark', !!privacy.doc.querySelector('main#main'))
 check('/privacy links back home', !!privacy.doc.querySelector('a[href="/"]'))
 try {
@@ -294,7 +313,12 @@ try {
 }
 
 const terms = await mountPage('http://localhost:5173/terms')
-check('/terms renders terms', /Terms of service/i.test(terms.doc.body.textContent ?? ''))
+const termsText = terms.doc.body.textContent ?? ''
+check('/terms renders terms', /Terms of service/i.test(termsText))
+check(
+  '/terms preserves non-excludable consumer rights',
+  /mandatory consumer law/i.test(termsText),
+)
 try {
   terms.dom.window.close()
 } catch {

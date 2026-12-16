@@ -118,11 +118,12 @@ true in this repo.
   discovered; the seven that were soft-404s are now real pages again.
 - **Google may keep the old cached titles for a few days.** Compare
   `https://kairvenhq.com/services` in a private window, not against a logged-in session.
-- **Privacy notice scope**: the live notice names DPDP, UK GDPR, CCPA-style expectations and
-  the Privacy Act 1988 because the site sells into IN/US/UK/AU. This build's `/privacy` is
-  India-only. Before the swap, either widen it or keep the live copy — a narrower notice on
-  a global site is the kind of gap that only surfaces in a dispute. Counsel review is still
-  the open item here.
+- **Privacy notice scope** — resolved. `/privacy` now covers the DPDP Act 2023 (with the Data
+  Protection Board), UK GDPR and the ICO, EU GDPR, the Privacy Act 1988 and the OAIC, and
+  CCPA/CPRA, plus an international-transfers section naming Meta and Cloudflare, and a
+  disclosure of the four scorecard answers and the 0–100 score. Nine smoke assertions keep
+  each regime in place. The remaining open item is the same as everywhere else: counsel has
+  not read it, and it says so on the page.
 - **`/work`** now links six live deployments. Add new client builds to `WORK_ITEMS` in
   `src/data/content.ts`; they render in the same grid with no layout work.
 
