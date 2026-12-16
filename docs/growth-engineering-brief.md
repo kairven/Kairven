@@ -6,6 +6,11 @@ another beautiful page that Google and ChatGPT cannot read.
 
 **Hand over:** this whole file. The copy-paste prompt is §2.
 
+**Revision 4 (2026-12-16):** the `_redirects` host-level rule I proposed in rev 3 was wrong —
+Pages requires a file path as a rule source, so it would have been silently ignored. Replaced with
+`functions/_middleware.ts` (`server/www.ts` + 10 unit tests, shipped in this repo), and the 3-for-3
+finding moved to the top of §0 with its fix order.
+
 **Revision 3 (2026-12-16):** `www` DNS moved to the Pages project (§0.2 — the 301 is still
 outstanding, and there is a code-only route to it). §0.1 now checks each substrate separately,
 because `_routes.json` with `"include": ["/*"]` survives deleting every `_redirects` line.
@@ -15,6 +20,15 @@ Measured three routes, not two: `/services`, `/pricing` and `/about` all report 
 ---
 
 ## 0. Verified state of production — 2026-12-16
+
+> **The thing with a clock on it.** `/services`, `/pricing` and `/about` all report a final URL of
+> `/`. A path that cannot exist returns the homepage with a **200** and keeps its own path. Two
+> code paths, two different bugs, one cause: nothing generates a document per route.
+>
+> The 301 half is urgent. Every day it stands, Google is being told those nine URLs are not pages
+> — and a 301 consolidation is permanent in the index, unlike a soft-404. Fix order inside phase 1:
+> **1.** stop the 301s → **2.** make unknown paths return 404 → **3.** generate one document per
+> route. Doing 3 first hides the problem without repairing it.
 
 These are measurements, not opinions. Re-run them before and after every phase.
 
@@ -107,13 +121,39 @@ Two ways to finish it. Pick one; doing both is harmless but pointless.
 Dynamic, never Static. A static destination cannot carry the path, so `www…/services` would land
 on the homepage and recreate the consolidation bug under a new name.
 
-**B. In code, no extra permission needed.** Pages accepts host-level rules in `_redirects`:
+**B. In code, no permission needed — `functions/_middleware.ts`.**
 
-```
-https://www.kairvenhq.com/*  https://kairvenhq.com/:splat  301
+A `_redirects` rule cannot do this. Pages requires the *source* of a rule to be a **file path**, so a
+host-level source (`https://www.example.com/*`) — valid on Netlify — is invalid on Pages. It lands in
+the same "invalid redirect lines" block as the infinite-loop rule and is **silently ignored**, which
+is the worst failure mode available: the apex still answers 200, so a naive check passes while `www`
+keeps serving.
+
+The only code-side route is middleware, which runs before every Function and every asset:
+
+```ts
+// functions/_middleware.ts  (present in this repo, with server/www.ts behind it)
+export const onRequest = async (context) => {
+  const redirect = redirectFor(context.request)   // unit-tested in server/www.ts
+  if (!redirect) return context.next()            // apex MUST pass through, or the site loops
+  return new Response(null, {status: redirect.status, headers: {location: redirect.location}})
+}
 ```
 
-Commit it above the route rules and deploy. If the build log reports an invalid line, use A.
+Three properties that break it if missed:
+
+- `context.next()` for the apex **and** for every other host. Redirecting unconditionally loops the
+  whole site, assets included.
+- **308, not 301, for non-GET.** The form posts to a relative `/api/…`, so a page served on `www`
+  posts to `www`; a 301 rewrites the method to GET and discards the body, and the enquiry disappears.
+  `server/www.ts` returns 301 for GET/HEAD and 308 otherwise.
+- `_headers` are **not** applied to Function responses. Fine for a redirect with no body; do not
+  return content from here without adding the headers yourself.
+
+Ranked: (1) dashboard Redirect Rule — fires at the edge before Pages, no deploy; (2) Bulk
+Redirects — also edge, also ahead of the project; (3) this middleware — the only one that is a
+commit, and the only one testable in CI.
+
 
 Verify either way:
 

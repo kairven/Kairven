@@ -17,6 +17,10 @@ kairven/
 │                                     enough to unit-test; every adapter below
 │                                     imports this file. Change routing here.
 ├── functions/
+│   ├── _middleware.ts              ← 301/308 www → apex before anything else runs.
+│   │                                 A _redirects rule cannot do this: Pages needs a
+│   │                                 file path as the source, so a host-level source
+│   │                                 is silently discarded at build time.
 │   └── api/
 │       └── route-to-whatsapp.ts    ← Cloudflare Pages adapter (src/worker.ts is the live entry).
 │                                     Pages only compiles ./functions at the
