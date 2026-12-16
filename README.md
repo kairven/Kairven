@@ -143,7 +143,7 @@ Web-standard code; everything else is a shim.
 | `server/whatsapp.ts` | The only implementation (Request → Response) |
 | `src/worker.ts` | **Cloudflare Worker** — the production entry: `/api/route-to-whatsapp` plus the SPA fallback |
 | `functions/api/route-to-whatsapp.ts` | Cloudflare Pages adapter (same core) |
-| `functions/_middleware.ts` | **Canonical host** — 301/308 `www` → apex, path and query kept |
+| `functions/_middleware.ts` | **Canonical host + SPA fallback** — 301/308 `www` → apex, and the shell for an unknown document path. Calls `next()` first so real assets keep their `_headers`. |
 | `server/www.ts` | The pure redirect logic behind that middleware (unit-tested) |
 | `api/route-to-whatsapp.ts` | Vercel / Netlify adapter (portability) |
 | `vite.audit-plugin.ts` | Dev + preview middleware |
