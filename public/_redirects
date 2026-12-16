@@ -1,20 +1,32 @@
-# Single-page site. Pages Functions (/api/*) are evaluated before static routing,
-# so these rules only ever catch document requests — which keeps shared deep
-# links like /#pricing and /privacy working on a cold load.
+# Single-page site routes.
+#
+# WHY THE DESTINATION IS "/" AND NOT "/index.html"
+#
+# With `/index.html` as the destination, Cloudflare Pages canonicalises the
+# resolved file back to the directory root and answers the request with a 301 to
+# "/". Measured on production and on a preview deployment: every named route
+# (/services, /pricing, /about …) reports a final URL of "/", while a path with
+# no matching rule keeps its own URL. That 301 tells Google the nine URLs are
+# the homepage, which is a permanent consolidation in the index — worse than the
+# soft-404 it was meant to avoid.
+#
+# Rewriting to "/" serves the same document with a 200 and leaves the URL alone.
+#
+# Every document route is listed explicitly rather than leaning on a catch-all:
+# these are the ten URLs the domain already had indexed, and a route that
+# silently falls through to "/" is a soft-404.
+/services  /  200
+/pricing   /  200
+/work      /  200
+/about     /  200
+/audit     /  200
+/contact   /  200
+/faq       /  200
+/privacy   /  200
+/terms     /  200
 
-# Every document route is served the same shell and rendered client-side by
-# src/App.tsx. Listed explicitly rather than leaning on the catch-all: these are
-# the ten URLs the domain already had indexed, and a route that silently falls
-# through to "/" is a soft-404.
-/services  /index.html  200
-/pricing   /index.html  200
-/work      /index.html  200
-/about     /index.html  200
-/audit     /index.html  200
-/contact   /index.html  200
-/faq       /index.html  200
-/privacy   /index.html  200
-/terms     /index.html  200
-
-# SPA fallback. Keep last.
-/*  /index.html  200
+# No catch-all. Pages rejects `/*  /index.html  200` as an infinite loop and
+# ignores it ("Invalid redirect lines: #20"), so it never took effect anyway.
+# An unknown path must 404 — that is the phase-1 gate in
+# docs/growth-engineering-brief.md. If a visitor-facing fallback is ever wanted,
+# it belongs in functions/_middleware.ts where it can be tested.
