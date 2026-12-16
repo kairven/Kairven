@@ -159,21 +159,27 @@ describe('the public domain', () => {
     expect(robots).toContain(`Sitemap: ${SITE.url}/sitemap.xml`)
   })
 
-  it('carries no per-route rewrite rules', () => {
-    // A rule like `/services  /index.html  200` is NOT a rewrite on Pages: the
-    // resolved index.html is canonicalised back to the directory root and the
-    // request is answered with a 301 to "/". Measured on production — /audit and
-    // /services both end up at "/", while /Services (no rule match, matching is
-    // case-sensitive) keeps its URL and renders the right page. Every nav link is
-    // lowercase, so those rules were sending every click to the homepage.
+  it('carries no rewrite rules at all', () => {
+    // Two generations of rules have been removed from this file.
     //
-    // The fallback belongs in functions/_middleware.ts, where it has tests.
+    // 1. `/services  /index.html  200` and eight siblings. Pages canonicalises a
+    //    resolved index.html back to the directory root and answers 301 to "/", so
+    //    every nav click landed on the homepage. Measured: /audit and /services both
+    //    ended at "/", while /Services (case-sensitive, no rule match) rendered.
+    //
+    // 2. `/*  /index.html  200`, the documented Pages SPA fallback. Correct while the
+    //    routes had no documents; they have them now. It also made the middleware's
+    //    404 branch unreachable, so removing that branch changed nothing observable —
+    //    this line was the thing serving the homepage under any invented URL.
+    //
+    // A local `wrangler pages dev` ignores the catch-all as an infinite loop, so it
+    // cannot tell you this. Only the preview alias can.
     const rules = readFileSync('public/_redirects', 'utf8')
       .split('\n')
       .filter((line) => line.trim() && !line.trim().startsWith('#'))
       .map((line) => line.trim())
 
-    expect(rules, 'only the catch-all may remain').toEqual(['/*  /index.html  200'])
+    expect(rules, 'no rewrite rules: every route is a document').toEqual([])
   })
 
   it('the middleware synthesises no HTML', () => {
