@@ -1,4 +1,3 @@
-import * as ToggleGroup from '@radix-ui/react-toggle-group'
 import {ArrowUpRight, Check, Sparkles} from 'lucide-react'
 import {PRICING} from '@/data/content'
 import {useAppStore, type Currency} from '@/lib/store'
@@ -128,7 +127,17 @@ export function Pricing() {
   )
 }
 
-/** 4c — INR/USD switch with an animated counter transition (not a jump). */
+/**
+ * 4c — INR/USD switch with an animated counter transition (not a jump).
+ *
+ * Plain buttons rather than a Radix ToggleGroup. Radix moves focus roving-style
+ * after mount, so the item it marks `tabIndex: 0` differs between the markup that
+ * was rendered and the markup that hydration expects — React reported a prop
+ * mismatch on this control on every page that carries it, and the recovery path
+ * re-renders the subtree in the browser. Two options that toggle a display
+ * preference do not need a focus manager; `aria-pressed` says the same thing in
+ * markup, and it is identical on both sides of hydration.
+ */
 function CurrencyToggle({
   value,
   onChange,
@@ -137,28 +146,27 @@ function CurrencyToggle({
   onChange: (v: Currency) => void
 }) {
   return (
-    <ToggleGroup.Root
-      type="single"
-      value={value}
-      onValueChange={(v) => v && onChange(v as Currency)}
+    <div
+      role="group"
       aria-label="Display currency"
       className="relative inline-flex items-center gap-0.5 rounded-full border border-white/[0.09] bg-carbon p-1"
     >
       {(['INR', 'USD'] as const).map((c) => (
-        <ToggleGroup.Item
+        <button
           key={c}
-          value={c}
+          type="button"
+          onClick={() => onChange(c)}
+          aria-pressed={value === c}
           className={cn(
-            'relative rounded-full px-4 py-1.5 font-mono text-[0.7rem] tracking-[0.06em] transition-all duration-300',
+            'ease-precision relative rounded-full px-4 py-1.5 font-mono text-[0.7rem] tracking-[0.06em] transition-all duration-300',
             value === c
               ? 'bg-volt text-[#07080a] shadow-[0_0_20px_-6px_rgba(212,255,0,0.7)]'
               : 'text-text-muted hover:text-text-primary',
           )}
-          style={{transitionTimingFunction: 'var(--ease-precision)'}}
         >
           {c}
-        </ToggleGroup.Item>
+        </button>
       ))}
-    </ToggleGroup.Root>
+    </div>
   )
 }

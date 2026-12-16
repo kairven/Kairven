@@ -1,4 +1,4 @@
-import {lazy, Suspense, useEffect} from 'react'
+import {useEffect} from 'react'
 import {ScrollTrigger} from '@/lib/gsap.config'
 import {destroySmoothScroll, initSmoothScroll} from '@/lib/smoothScroll'
 import {Navbar} from './components/Navbar'
@@ -12,25 +12,30 @@ import {ScrollProgress} from './components/ScrollProgress'
 import {Faq} from './components/Faq'
 import {PAGE_ROUTES, type PageRoute} from './data/content'
 
-// Below-the-fold sections are code-split: none of this is needed for first
-// paint, and keeping it out of the initial bundle is most of the LCP win.
-const OpsConsole = lazy(() =>
-  import('./components/OpsConsole').then((m) => ({default: m.OpsConsole})),
-)
-const Architecture = lazy(() =>
-  import('./components/Architecture').then((m) => ({default: m.Architecture})),
-)
-const Comparison = lazy(() =>
-  import('./components/Comparison').then((m) => ({default: m.Comparison})),
-)
-const Pricing = lazy(() => import('./components/Pricing').then((m) => ({default: m.Pricing})))
-const Origin = lazy(() => import('./components/Origin').then((m) => ({default: m.Origin})))
-const FinalCta = lazy(() =>
-  import('./components/FinalCta').then((m) => ({default: m.FinalCta})),
-)
-const Footer = lazy(() => import('./components/Footer').then((m) => ({default: m.Footer})))
-const Legal = lazy(() => import('./components/Legal').then((m) => ({default: m.Legal})))
-const Page = lazy(() => import('./components/Page').then((m) => ({default: m.Page})))
+// Every section is imported eagerly, and that is a deliberate reversal.
+//
+// The sections used to be `React.lazy` so the first paint would not wait for
+// below-the-fold code. That is the right call for a client-rendered page and the
+// wrong one for a prerendered document: hydration cannot wait. A lazy component
+// under <Suspense> cannot produce its server markup synchronously, so React
+// declares a mismatch, discards the prerendered DOM and re-renders the whole
+// root in the browser — the exact content the prerenderer exists to deliver,
+// thrown away a few hundred milliseconds after it arrived.
+//
+// Measured on /pricing before this change: "There was an error while hydrating.
+// Because the error happened outside of a Suspense boundary, the entire root
+// will switch to client rendering." The LCP content is in the HTML now, so
+// splitting buys first paint nothing; one bundle that hydrates is worth more
+// than several that do not.
+import {OpsConsole} from './components/OpsConsole'
+import {Architecture} from './components/Architecture'
+import {Comparison} from './components/Comparison'
+import {Pricing} from './components/Pricing'
+import {Origin} from './components/Origin'
+import {FinalCta} from './components/FinalCta'
+import {Footer} from './components/Footer'
+import {Legal} from './components/Legal'
+import {Page} from './components/Page'
 
 type Route = 'home' | 'privacy' | 'terms' | PageRoute
 
@@ -51,10 +56,6 @@ function currentRoute(): Route {
   const slug = path.replace(/^\//, '')
   if ((PAGE_ROUTES as readonly string[]).includes(slug)) return slug as PageRoute
   return 'home'
-}
-
-function SectionFallback({height = '60vh'}: {height?: string}) {
-  return <div style={{minHeight: height}} aria-hidden="true" />
 }
 
 export default function App() {
@@ -78,19 +79,11 @@ export default function App() {
   }, [route])
 
   if (route === 'privacy' || route === 'terms') {
-    return (
-      <Suspense fallback={<SectionFallback height="100vh" />}>
-        <Legal kind={route} />
-      </Suspense>
-    )
+    return <Legal kind={route} />
   }
 
   if (route !== 'home') {
-    return (
-      <Suspense fallback={<SectionFallback height="100vh" />}>
-        <Page route={route} />
-      </Suspense>
-    )
+    return <Page route={route} />
   }
 
   return (
@@ -116,40 +109,24 @@ export default function App() {
         <Verticals />
         <SignalSystem />
 
-        <Suspense fallback={<SectionFallback height="90vh" />}>
-          <OpsConsole />
-        </Suspense>
+        <OpsConsole />
 
-        <Suspense fallback={<SectionFallback />}>
-          <SandboxDemo />
-        </Suspense>
+        <SandboxDemo />
 
-        <Suspense fallback={<SectionFallback height="80vh" />}>
-          <Architecture />
-        </Suspense>
+        <Architecture />
 
-        <Suspense fallback={<SectionFallback />}>
-          <Comparison />
-        </Suspense>
+        <Comparison />
 
-        <Suspense fallback={<SectionFallback height="80vh" />}>
-          <Pricing />
-        </Suspense>
+        <Pricing />
 
-        <Suspense fallback={<SectionFallback />}>
-          <Origin />
-        </Suspense>
+        <Origin />
 
         <Faq />
 
-        <Suspense fallback={<SectionFallback />}>
-          <FinalCta />
-        </Suspense>
+        <FinalCta />
       </main>
 
-      <Suspense fallback={null}>
-        <Footer />
-      </Suspense>
+      <Footer />
 
       <AuditModal />
     </>

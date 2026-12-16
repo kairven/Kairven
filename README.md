@@ -32,11 +32,12 @@ the form returns a clear 503 — it does not fail silently.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server, with the API handler mounted as middleware |
-| `npm run build` | `tsc --noEmit` + production build (also runs the claims gate) |
+| `npm run build` | `tsc --noEmit`, production build (claims gate), then the prerender pass |
+| `npm run prerender` | Re-run just the prerender pass against an existing `dist/` |
 | `npm run preview` | Serve `dist/` on :4173 with the same `/api` middleware |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint (flat config: TS + react-hooks + jsx-a11y) |
-| `npm run test` | Vitest unit tests for the routing core |
+| `npm run test` | Vitest unit tests: routing, middleware, prerender composition, release contract |
 | `npm run smoke` | jsdom render + interaction test against the built bundle |
 | `npm run check:live` | Verify production is serving the build you think it is |
 | `npm run verify` | Everything above, in CI order |
@@ -144,6 +145,11 @@ Web-standard code; everything else is a shim.
 | `src/worker.ts` | **Cloudflare Worker** — the production entry: `/api/route-to-whatsapp` plus the SPA fallback |
 | `functions/api/route-to-whatsapp.ts` | Cloudflare Pages adapter (same core) |
 | `functions/_middleware.ts` | **Canonical host + SPA fallback** — 301/308 `www` → apex, and the shell for an unknown document path. Calls `next()` first so real assets keep their `_headers`. |
+| `scripts/prerender.mjs` | **Ten routes → ten documents.** Renders the app with `renderToString` per route, rewrites the head, writes `dist/<route>/index.html`. Runs as the last step of `npm run build`. |
+| `scripts/prerender-ssr.tsx` | The prerender entry point — the app, rendered without a browser. |
+| `scripts/prerender-document.mjs` | The pure half: head composition, per-page JSON-LD, and the checks every document must pass. |
+| `src/data/pages.ts` | Per-route `<title>` and description (unique, one place) plus the `PAGE_META` headers the components render. |
+| `public/_routes.json` | Keeps Pages Functions off `/assets/*`, `/fonts/*` and the icons, so a page view costs one invocation instead of a dozen. |
 | `server/www.ts` | The pure redirect logic behind that middleware (unit-tested) |
 | `api/route-to-whatsapp.ts` | Vercel / Netlify adapter (portability) |
 | `vite.audit-plugin.ts` | Dev + preview middleware |
@@ -329,17 +335,20 @@ reviewed by a lawyer.
   builds `ProfessionalService` + `WebSite` + `FAQPage` from `src/data/content.ts`
   and injects it into `index.html` at build time. The FAQ answers and `Offer`
   prices used to be duplicated by hand and drifted silently.
-- **`<noscript>` carries the real pitch** — headline, what the service does,
-  all three plans with prices, and the contact route. The app is client-rendered,
-  so without this the document is an empty div; most LLM and answer-engine
-  fetchers do not execute JavaScript.
+- **Every route is prerendered** — `scripts/prerender.mjs` server-renders the app
+  per route and writes the markup into each document, so the pitch, the plans with
+  prices and the contact route are in the HTML rather than behind JavaScript. The
+  smoke test hydrates all ten documents and fails on any mismatch. The `<noscript>` fallback is gone: it was homepage copy under every
+  title, and the rendered markup replaces it. `src/main.tsx` hydrates what is
+  already there instead of re-rendering it.
 - `sitemap.xml`, `robots.txt`, canonical URL, OG/Twitter cards and a real
   1200×630 `public/og-image.jpg` are all present.
 - Fonts are self-hosted latin-subset woff2, preloaded from `<head>` — no
   third-party font round-trip on the critical path.
 
-Known gap: there is still no prerender/SSG pass. Adding one (so the marketing
-sections ship as static HTML) is the single biggest remaining SEO + LCP win.
+The prerender pass is the reason `/services` has its own canonical instead of
+borrowing the homepage's. What it does *not* do is write better copy — that is a
+content job, and `docs/growth-engineering-brief.md` §2 is the brief for it.
 
 ## Security headers
 

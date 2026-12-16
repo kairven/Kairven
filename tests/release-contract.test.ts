@@ -10,7 +10,14 @@ import {
 const SITE = 'https://kairvenhq.com'
 
 /** A build that satisfies every check — each test breaks exactly one thing. */
-type Build = {html: string; sitemap: string; robots: string; siteUrl: string; productionUrl?: string}
+type Build = {
+  html: string
+  sitemap: string
+  robots: string
+  siteUrl: string
+  productionUrl?: string
+  documents?: {path: string; html: string}[]
+}
 
 function goodBuild(overrides: Partial<Build> = {}) {
   return {
@@ -157,5 +164,60 @@ describe('release contract', () => {
     const result = assertRelease({...goodBuild(), expectedSha: 'deadbeef'})
     expect(labels(result)).toEqual(['build is the commit being deployed'])
     expect(failed(result)[0].detail).toBe('stamp 1310ca6 vs commit deadbee')
+  })
+})
+
+/** One document per URL in `goodBuild().sitemap`, each self-canonical. */
+function documents(overrides: Record<string, string> = {}) {
+  return ['/', '/services', '/work'].map((path) => ({
+    path,
+    html:
+      overrides[path] ??
+      goodBuild()
+        .html.replace(`<link rel="canonical" href="${SITE}/" />`, `<link rel="canonical" href="${SITE}${path === '/' ? '/' : path}" />`)
+        .replace('<body>', '<body><h1>A real heading</h1>'),
+  }))
+}
+
+describe('release contract · prerendered documents', () => {
+  it('passes when every published URL has its own self-canonical document', () => {
+    const result = assertRelease({...goodBuild(), documents: documents()})
+    expect(failed(result)).toEqual([])
+  })
+
+  it('fails when a URL in the sitemap has no document', () => {
+    const result = assertRelease({
+      ...goodBuild(),
+      documents: documents({ '/work': '' }),
+    })
+    expect(labels(result)).toContain('every published URL has its own document')
+  })
+
+  it('fails when a document still claims the homepage as its canonical', () => {
+    const result = assertRelease({
+      ...goodBuild(),
+      documents: documents({
+        '/services': goodBuild().html.replace('<body>', '<body><h1>Services</h1>'),
+      }),
+    })
+    expect(labels(result)).toContain('each document names its own canonical')
+  })
+
+  it('fails when a document has no heading in its markup', () => {
+    const result = assertRelease({
+      ...goodBuild(),
+      documents: documents({
+        '/services': goodBuild().html.replace(`<link rel="canonical" href="${SITE}/" />`, `<link rel="canonical" href="${SITE}/services" />`),
+      }),
+    })
+    expect(labels(result)).toContain('each document has an h1 in its markup')
+  })
+
+  it('skips the document checks for an unprerendered build', () => {
+    // Nothing here asserts that a build *must* be prerendered — that is the
+    // build script's job. This guards against a green result while documents
+    // are silently absent.
+    const result = assertRelease(goodBuild())
+    expect(failed(result)).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useRef} from 'react'
 import {cn} from '@/lib/cn'
 import {prefersReducedMotion} from '@/lib/smoothScroll'
 
@@ -112,7 +112,6 @@ type OGLModules = {
 
 export function WebGLField({className}: {className?: string}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -129,7 +128,6 @@ export function WebGLField({className}: {className?: string}) {
       try {
         ogl = (await import('ogl')) as unknown as OGLModules
       } catch {
-        setFailed(true)
         return
       }
       if (disposed) return
@@ -146,13 +144,11 @@ export function WebGLField({className}: {className?: string}) {
           depth: false,
         })
       } catch {
-        setFailed(true)
         return
       }
 
       const gl = renderer.gl
       if (!gl) {
-        setFailed(true)
         return
       }
 
@@ -262,17 +258,25 @@ export function WebGLField({className}: {className?: string}) {
     }
   }, [])
 
-  if (failed) {
-    // Graceful CSS-only fallback — the mesh gradient already carries the mood.
-    return <div className={cn('mesh-bg absolute inset-0', className)} aria-hidden="true" />
-  }
-
+  /**
+   * One shape, always: the CSS mesh, with the canvas on top of it.
+   *
+   * This used to branch — `<div class="mesh-bg">` when WebGL failed, `<canvas>`
+   * when it did not. That branch is a decision made in a `useEffect`, so the
+   * markup depends on the machine: a prerendered document (no GPU) shipped the
+   * div, a real browser hydrates expecting the canvas, and React has to throw
+   * away the server HTML for the subtree. On the homepage, under the LCP
+   * heading, that is the worst place on the site to spend a mismatch.
+   *
+   * Rendering both and letting the canvas stay transparent when there is no GL
+   * context is the same visual result with no render-time branch: a missing
+   * context simply leaves the canvas empty and the mesh showing through.
+   */
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className={cn('absolute inset-0 h-full w-full', className)}
-    />
+    <div className={cn('absolute inset-0', className)} aria-hidden="true">
+      <div className="mesh-bg absolute inset-0" />
+      <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />
+    </div>
   )
 }
 

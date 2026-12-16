@@ -72,9 +72,24 @@ function hostOf(url) {
  * @param {string} input.siteUrl         `SITE.url` — the domain the build claims
  * @param {string} [input.productionUrl] The domain this artefact will be served from
  * @param {string} [input.expectedSha]   Commit being deployed
+ * @param {{path: string, html: string}[]} [input.documents] One entry per published URL
  * @returns {{ok: boolean, checks: {label: string, ok: boolean, detail: string}[]}}
  */
-export function assertRelease({html, sitemap, robots, siteUrl, productionUrl = '', expectedSha = ''}) {
+/** Absolute canonical for a path: `/` keeps its slash, everything else does not. */
+export function canonicalForPath(site, path) {
+  const base = bare(site)
+  return path === '/' ? `${base}/` : `${base}${path}`
+}
+
+export function assertRelease({
+  html,
+  sitemap,
+  robots,
+  siteUrl,
+  productionUrl = '',
+  expectedSha = '',
+  documents = [],
+}) {
   const checks = []
   const check = (label, ok, detail) => checks.push({label, ok: Boolean(ok), detail})
 
@@ -114,6 +129,44 @@ export function assertRelease({html, sitemap, robots, siteUrl, productionUrl = '
     locs.length > 0,
     locs.length > 0 ? `${locs.length} URLs` : 'dist/sitemap.xml has no <loc> entries',
   )
+
+  // Prerendering is what turns ten URLs into ten documents. Without it every
+  // route serves the same file with the same canonical, and a crawler reads one
+  // page with nine aliases — the condition this contract exists to prevent.
+  if (documents.length) {
+    const locPaths = locs
+      .map((loc) => {
+        try {
+          return new URL(loc).pathname
+        } catch {
+          return ''
+        }
+      })
+      .filter(Boolean)
+
+    const undocumented = locPaths.filter((path) => !documents.some((doc) => doc.path === path && doc.html))
+    check(
+      'every published URL has its own document',
+      undocumented.length === 0,
+      undocumented.length === 0 ? `${locPaths.length} documents` : `no document for ${undocumented.join(', ')}`,
+    )
+
+    const wrongCanonical = documents
+      .filter((doc) => readLinkHref(doc.html, 'canonical') !== canonicalForPath(site, doc.path))
+      .map((doc) => `${doc.path} → ${readLinkHref(doc.html, 'canonical') || '(none)'}`)
+    check(
+      'each document names its own canonical',
+      wrongCanonical.length === 0,
+      wrongCanonical.length === 0 ? 'ten self-canonical documents' : `wrong: ${wrongCanonical.join(', ')}`,
+    )
+
+    const withoutHeading = documents.filter((doc) => !/<h1\b[^>]*>[\s\S]*?<\/h1>/i.test(doc.html)).map((doc) => doc.path)
+    check(
+      'each document has an h1 in its markup',
+      withoutHeading.length === 0,
+      withoutHeading.length === 0 ? 'every document has a heading' : `no h1: ${withoutHeading.join(', ')}`,
+    )
+  }
 
   check(
     'sitemap has no duplicate entries',

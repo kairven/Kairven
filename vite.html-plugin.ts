@@ -1,5 +1,6 @@
 import type {Plugin} from 'vite'
 import {SITE} from './src/data/content'
+import {DOCUMENTS} from './src/data/pages'
 
 /**
  * index.html tokens — one source for everything outside the React tree.
@@ -22,8 +23,15 @@ import {SITE} from './src/data/content'
 const HOST = SITE.url.replace(/^https?:\/\//, '')
 
 /** Every token index.html is allowed to use. Adding one here is the contract. */
+const HOME = DOCUMENTS[0]
+
 export const HTML_TOKENS = {
   SITE_NAME: SITE.name,
+  // The homepage document's title and description live in src/data/pages.ts with
+  // the other nine. They used to be literals here and there, which meant the
+  // <title> a crawler saw and the one scripts/prerender.mjs wrote could disagree.
+  HOME_TITLE: HOME.title,
+  HOME_DESCRIPTION: HOME.description,
   SITE_URL: SITE.url,
   SITE_HOST: HOST,
   SITE_EMAIL: SITE.email,
