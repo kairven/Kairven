@@ -21,7 +21,7 @@
  *
  * Exits 1 on any failed check. The pure logic lives in release-contract.mjs.
  */
-import {readFileSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {assertRelease} from './release-contract.mjs'
 
@@ -56,7 +56,33 @@ const expectedSha = (
   ''
 ).trim()
 
-const result = assertRelease({html, sitemap, robots, siteUrl: readSiteUrl(), productionUrl, expectedSha})
+/**
+ * The published URLs, straight from the sitemap the build just wrote, each read
+ * back from the file the prerenderer was supposed to produce. An empty entry is
+ * a URL that exists in the sitemap and nowhere on disk — the soft-404 this
+ * contract is meant to refuse.
+ */
+const documentPaths = [...sitemap.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((match) => {
+  try {
+    return new URL(match[1]).pathname
+  } catch {
+    return ''
+  }
+})
+const documents = documentPaths.filter(Boolean).map((path) => {
+  const file = path === '/' ? 'dist/index.html' : `dist${path.replace(/\/$/, '')}.html`
+  return {path, html: existsSync(resolve(root, file)) ? read(file) : ''}
+})
+
+const result = assertRelease({
+  html,
+  sitemap,
+  robots,
+  siteUrl: readSiteUrl(),
+  productionUrl,
+  expectedSha,
+  documents,
+})
 
 for (const {label, ok, detail} of result.checks) {
   console.log(`${ok ? '✓' : '✗'} ${label} — ${detail}`)

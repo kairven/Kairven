@@ -15,10 +15,13 @@ export type ReleaseInput = {
   siteUrl: string
   productionUrl?: string
   expectedSha?: string
+  /** One entry per published URL. Empty `html` means the document is missing. */
+  documents?: {path: string; html: string}[]
 }
 
 export function readLinkHref(html: string, rel: string): string
 export function readMetaContent(html: string, key: string): string
 export function readSitemapLocs(xml: string): string[]
+export function canonicalForPath(site: string, path: string): string
 export function findUnresolvedTokens(html: string): string[]
 export function assertRelease(input: ReleaseInput): {ok: boolean; checks: ReleaseCheck[]}

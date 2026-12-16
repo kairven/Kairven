@@ -172,11 +172,7 @@ export function SandboxDemo() {
                 {/* Thread */}
                 <div
                   ref={threadRef}
-                  className="no-scrollbar flex h-[336px] flex-col gap-2 overflow-y-auto px-3.5 py-4"
-                  style={{
-                    backgroundImage:
-                      'radial-gradient(circle at 20% 10%, rgba(212,255,0,0.03), transparent 55%)',
-                  }}
+                  className="thread-glow no-scrollbar flex h-[336px] flex-col gap-2 overflow-y-auto px-3.5 py-4"
                   aria-live="polite"
                   aria-atomic="false"
                 >

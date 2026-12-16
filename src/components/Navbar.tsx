@@ -59,12 +59,11 @@ export function Navbar() {
     <>
       <header
         className={cn(
-          'fixed inset-x-0 top-0 z-50 transition-all duration-500',
+          'ease-precision fixed inset-x-0 top-0 z-50 transition-all duration-500',
           scrolled
             ? 'border-b border-white/[0.07] bg-[#050507]/72 backdrop-blur-xl'
             : 'border-b border-transparent bg-transparent',
         )}
-        style={{transitionTimingFunction: 'var(--ease-precision)'}}
       >
         <div className="shell flex h-16 items-center justify-between gap-6">
           <button
@@ -135,10 +134,9 @@ export function Navbar() {
         />
         <nav
           className={cn(
-            'relative flex h-full flex-col justify-center gap-1 px-8 pt-16 transition-all duration-500',
+            'ease-precision relative flex h-full flex-col justify-center gap-1 px-8 pt-16 transition-all duration-500',
             mobileOpen ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0',
           )}
-          style={{transitionTimingFunction: 'var(--ease-precision)'}}
           aria-label="Mobile"
         >
           {NAV_LINKS.map((link, i) => (

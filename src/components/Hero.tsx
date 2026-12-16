@@ -1,13 +1,15 @@
 import {ArrowDown, ArrowUpRight, MessageCircle, Phone} from 'lucide-react'
-import {lazy, Suspense, useRef} from 'react'
+import {useRef} from 'react'
 import {useAppStore} from '@/lib/store'
 import {prefersReducedMotion, scrollToId} from '@/lib/smoothScroll'
 import {gsap, useGSAP} from '@/lib/gsap.config'
 import {MagneticButton} from './ui/MagneticButton'
 import {METRICS, SITE, whatsappLink} from '@/data/content'
 import {HeroMetrics} from './HeroMetrics'
-
-const WebGLField = lazy(() => import('./WebGLField'))
+// Eager, for the same reason the sections are: this sits inside the hero, and a
+// lazy component cannot hydrate. It is 4.6 kB and it decides at runtime whether
+// it can draw anything at all.
+import {WebGLField} from './WebGLField'
 
 export function Hero() {
   const openAudit = useAppStore((s) => s.openAudit)
@@ -49,9 +51,7 @@ export function Hero() {
       {/* Base layer is CSS — the GL canvas fades in over it once mounted. */}
       <div className="mesh-bg absolute inset-0 -z-20" aria-hidden="true" />
       <div className="absolute inset-0 -z-10 opacity-90" aria-hidden="true">
-        <Suspense fallback={null}>
-          <WebGLField />
-        </Suspense>
+        <WebGLField />
       </div>
 
       {/* Bottom fade into the page body */}
@@ -62,16 +62,8 @@ export function Hero() {
 
       {/* Technical grid, hairline only */}
       <div
-        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.55]"
+        className="hero-grid pointer-events-none absolute inset-0 -z-10 opacity-[0.55]"
         aria-hidden="true"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.045) 1px, transparent 1px)',
-          backgroundSize: '88px 88px',
-          maskImage: 'radial-gradient(ellipse 80% 60% at 50% 40%, #000 20%, transparent 78%)',
-          WebkitMaskImage:
-            'radial-gradient(ellipse 80% 60% at 50% 40%, #000 20%, transparent 78%)',
-        }}
       />
 
       <div className="shell relative">
@@ -86,7 +78,10 @@ export function Hero() {
 
           <h1 className="hero-in mt-7 text-display font-medium">
             <span className="block text-text-primary">Your front desk</span>
-            <span className="block text-dim-gradient">never sleeps.</span>
+            {/* The leading space is load-bearing: two block spans concatenate as
+                "Your front desknever sleeps." in any text extraction, from a
+                crawler to a screen reader. */}
+            <span className="block text-dim-gradient"> never sleeps.</span>
           </h1>
 
           <p className="hero-in mt-7 max-w-xl text-[1.05rem] leading-relaxed text-text-muted">

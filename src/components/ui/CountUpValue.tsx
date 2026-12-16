@@ -93,8 +93,15 @@ export function CountUpValue({
     }
   }, [value, prefix, suffix, decimals, duration])
 
+  // `data-value` is rendered, not written by the effect.
+  //
+  // It is the animation's origin, and setting it imperatively meant the attribute
+  // existed in a prerendered document and not in the tree hydration expects, so
+  // React reported "Extra attributes from the server" on every price. Rendering
+  // it makes both sides identical and leaves the effect to do only what its name
+  // says: animate the number.
   return (
-    <span ref={ref} className={className}>
+    <span ref={ref} className={className} data-value={value}>
       {staticValue ?? formatMetric(value, prefix, suffix, decimals)}
     </span>
   )

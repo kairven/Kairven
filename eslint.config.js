@@ -15,7 +15,7 @@ import globals from 'globals'
  */
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', '.smoke/**', 'coverage/**', 'public/**'],
+    ignores: ['dist/**', 'node_modules/**', '.smoke/**', '.prerender/**', 'coverage/**', 'public/**'],
   },
 
   js.configs.recommended,

@@ -307,6 +307,42 @@
 }
 
 @layer utilities {
+  /*
+   * Timing function as a class rather than an inline style.
+   *
+   * It was `style={{transitionTimingFunction: …}}` on three elements, which the
+   * prerenderer serialises and the browser re-parses. This value is a CSS custom
+   * property, and CSS has no canonical text form for one — the serialised string
+   * ("transition-timing-function: var(--ease-precision);") and React's own
+   * ("transition-timing-function:var(--ease-precision)") differ by whitespace, so
+   * hydration reported a prop mismatch on every page. A class has no such
+   * ambiguity.
+   */
+  .ease-precision {
+    transition-timing-function: var(--ease-precision);
+  }
+
+  /*
+   * Static decorative backgrounds, moved out of inline style.
+   *
+   * The values never change, so a class is where they belong — and `mask-image`
+   * has no canonical serialisation (jsdom writes spaces after the commas in
+   * `radial-gradient`, React keeps the source string), so as an inline style the
+   * prerendered document and the hydrated tree disagreed on every load.
+   */
+  .hero-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 88px 88px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 20%, transparent 78%);
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 20%, transparent 78%);
+  }
+
+  .thread-glow {
+    background-image: radial-gradient(circle at 20% 10%, rgba(212, 255, 0, 0.03), transparent 55%);
+  }
+
   .will-transform {
     will-change: transform;
   }

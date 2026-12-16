@@ -6,6 +6,10 @@ another beautiful page that Google and ChatGPT cannot read.
 
 **Hand over:** this whole file. The copy-paste prompt is §2.
 
+**Revision 7 (2026-12-16):** the ten routes are ten prerendered documents (§0.4). Corrected an
+error in revision 6: prerendering does not remove the Functions-quota exposure — `public/_routes.json`
+cuts it by ~90%, and the remaining document traffic needs the dashboard `www` rule first.
+
 **Revision 6 (2026-12-16):** per-route `_redirects` rules removed and the SPA fallback moved into
 `functions/_middleware.ts` (§0.3), with the Functions-quota cost written down. `www` closed.
 
@@ -183,12 +187,70 @@ The nine per-route rules are gone and the fallback moved to `functions/_middlewa
 **Cost, and where to find it at 23:50 UTC.** A root `_middleware.ts` puts *every* request on the
 Functions path, billed against the Workers Free 100,000-requests/day allowance (resets 00:00 UTC).
 Production has `fail_open: true`, so on exhaustion static assets keep serving and only the
-synthesised shell paths revert to 404 — the nav bug returns quietly, not an outage. Prerendering
-removes the exposure entirely: once each route emits `dist/<route>/index.html`, those requests are
-static assets again and never reach the middleware.
+synthesised shell paths revert to 404 — the nav bug returns quietly, not an outage.
+
+**Correction, made after measuring it.** Earlier revisions of this document said prerendering
+removes the quota exposure. It does not. A root `_middleware.ts` runs for **every** request that
+matches, including requests for files that exist — the asset layer answering from `context.next()`
+still costs a Function invocation. What actually cuts the exposure is `public/_routes.json`, which
+tells Pages not to invoke Functions for paths that can never need them (§0.4).
 
 **State it plainly in any PR:** this fixes routing. It does not make a single page indexable. All
-ten routes still return the same empty shell until §2 phase 1.
+ten routes still return the same empty shell until §0.4.
+
+### 0.4 Ten routes, ten documents — and the quota, honestly
+
+Until this landed, all ten URLs returned the same file: the same `<title>`, the same canonical, the
+same meta description, and an empty `<div id="root">` that only filled in after JavaScript ran. A
+crawler saw a blank page; an answer engine — which almost never executes JavaScript — had nothing to
+cite. That, not the routing, was the reason nothing ranked.
+
+`npm run build` now ends with `scripts/prerender.mjs`, which renders `src/App.tsx` with
+`renderToString` once per route — the route is the URL handed to the app, so there is one renderer and
+no second code path for GSAP or the router. The head is rewritten from `src/data/pages.ts`.
+`src/main.tsx` hydrates when `#root` arrived full and renders when it did not.
+
+What each document now carries, and what a check asserts:
+
+| Property | Before | Now |
+| --- | --- | --- |
+| `<title>` | one, shared | unique per route, ≤ 75 chars |
+| meta description | one, shared | unique per route, 70–175 chars |
+| canonical | `https://kairvenhq.com/` on all ten | each document names itself |
+| body copy in the markup | none (empty `#root`) | full page, ~10–40 KB |
+| JSON-LD | FAQPage + offers on every URL | home only; every other page gets `WebPage` + breadcrumb |
+| `<noscript>` fallback | homepage copy under every title | removed — the rendered markup replaces it |
+
+**Four bugs that only the hydration check could find.** The first version of the prerenderer mounted
+the built bundle in jsdom and snapshotted `#root`. It produced plausible HTML, and nine of the ten
+documents failed hydration in the browser — a snapshot is the DOM *after* effects, hydration compares
+against the tree *before* them, and React's answer to a mismatch is to discard the prerendered document.
+Each of these shipped silently under a green test suite:
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| whole root re-rendered | `React.lazy` under `Suspense` cannot hydrate | import sections eagerly; the LCP content is in the HTML now, so splitting buys nothing |
+| text mismatch on every numbered label | `0{i + 1}` renders two text nodes; re-parsing merges them | server rendering, which emits React's own `<!-- -->` separators |
+| prop mismatch on every page | `transition-timing-function` written as an inline style — CSS custom properties have no canonical serialisation | a `.ease-precision` class |
+| "extra attributes from the server" | `data-value` and `tabindex` written by effects | `data-value` rendered; the Radix toggle replaced with two `aria-pressed` buttons |
+
+The smoke test now hydrates **all ten** documents and fails on any captured mismatch. That is the
+cheapest guard in the repo: it caught four defects that no amount of reading the HTML would have.
+
+**The quota claim, corrected by arithmetic.** A page view is one document plus ~10 hashed assets.
+Before `_routes.json`, every one of those requests was a billed Function invocation. Now
+`/assets/*`, `/fonts/*`, the icons and the manifest are excluded, so a page view costs **one**
+invocation instead of about twelve — a ~90% cut, not a removal.
+
+**Why the documents are not excluded too.** Excluding `/services` and friends would stop the `www` →
+apex 301 for those paths, because that redirect lives in the middleware. Ten duplicate www documents
+in exchange for quota is a bad trade. The unlock is the dashboard Dynamic Redirect Rule for `www`
+(§0.2, your first preference): once the zone redirects before Pages, the ten document paths can be
+added to `exclude` and Functions are left carrying only unknown paths and `/api/*`.
+
+**Still true, and the next honest step:** prerendering makes the pages readable. It does not make
+them *good*. The copy, the internal links and the answer-shaped structure in §2 are what turn a
+readable document into a citation.
 
 ## 1. What each acronym actually requires
 

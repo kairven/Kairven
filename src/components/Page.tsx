@@ -1,5 +1,6 @@
 import {ArrowUpRight, Calendar, Check, Mail, MapPin, MessageCircle, Phone} from 'lucide-react'
 import {CONTACT, SITE, WORK_ITEMS, whatsappLink, type PageRoute} from '@/data/content'
+import {PAGE_META} from '@/data/pages'
 import {useAppStore} from '@/lib/store'
 import {useSectionReveal} from '@/lib/useSectionReveal'
 import {Navbar} from './Navbar'
@@ -27,48 +28,8 @@ import {FinalCta} from './FinalCta'
  * the facts already published on the domain.
  */
 
-type PageMeta = {title: string; lede: string; eyebrow: string}
-
-const META: Record<PageRoute, PageMeta> = {
-  services: {
-    eyebrow: 'Services',
-    title: 'One operating system instead of four disconnected vendors.',
-    lede: 'Web, search visibility and response time are owned by different people in most businesses, and they never talk to each other. Here they are one deployment, with the handoffs already wired.',
-  },
-  pricing: {
-    eyebrow: 'Pricing',
-    title: 'Three ways to run the engine.',
-    lede: 'Every plan is a managed system with a written scope, not a seat licence. Prices in INR and USD; GST extra.',
-  },
-  work: {
-    eyebrow: 'Work',
-    title: 'Live builds, not mockups.',
-    lede: 'Every deployment below is reachable at the address shown. The same engineering that ships a client site is what runs the automation behind it.',
-  },
-  about: {
-    eyebrow: 'About',
-    title: 'Built in Kanpur, run across time zones.',
-    lede: 'Who builds this, why the evidence policy is strict, and what the system is actually made of.',
-  },
-  audit: {
-    eyebrow: 'Free diagnostic',
-    title: 'Find the leak before you buy the fix.',
-    lede: 'Four taps score your capture, response and follow-up path. You get the score in the browser, and a written audit if you want one.',
-  },
-  contact: {
-    eyebrow: 'Contact',
-    title: 'Book a 10-minute infrastructure audit.',
-    lede: 'No sales queue. One conversation about your site, your search visibility and what happens to an enquiry after it arrives.',
-  },
-  faq: {
-    eyebrow: 'FAQ',
-    title: 'The questions that decide it.',
-    lede: 'Scope, timeline, what the AI does and does not handle, and what happens to your data.',
-  },
-}
-
 function Header({route}: {route: PageRoute}) {
-  const meta = META[route]
+  const meta = PAGE_META[route]
   return (
     <header className="relative overflow-hidden pt-32 pb-12 md:pt-40 md:pb-16">
       <div

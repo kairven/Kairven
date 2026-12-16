@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .smoke/
+.prerender/
 .env
 .env.*
 !.env.example

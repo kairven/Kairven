@@ -17,7 +17,7 @@
  *     process exits explicitly with an accurate status code.
  */
 import {readFileSync, existsSync} from 'node:fs'
-import {JSDOM, VirtualConsole} from 'jsdom'
+import {mountPage as mount, settled, waitFor} from './lib/dom.mjs'
 
 const HTML_PATH = 'dist/index.html'
 const BUNDLE_PATH = '.smoke/bundle.js'
@@ -34,95 +34,51 @@ const html = readFileSync(HTML_PATH, 'utf8')
 const code = readFileSync(BUNDLE_PATH, 'utf8')
 const errors = []
 
-const IGNORED =
-  /Not implemented: (window\.scrollTo|HTMLCanvasElement|window\.matchMedia)|WebGL|canvas|getContext|Unable to create WebGL/i
+/** jsdom has no canvas, no layout engine and no scroll. Those are not failures. */
+const IGNORED = [
+  /Not implemented: (window\.scrollTo|HTMLCanvasElement|window\.matchMedia)/i,
+  /WebGL|canvas|getContext|Unable to create WebGL/i,
+]
 
-/** Boots the bundle against a given URL and returns the window/document. */
-async function mountPage(url) {
-  const virtualConsole = new VirtualConsole()
-  virtualConsole.on('jsdomError', (e) => {
-    const msg = String(e?.message ?? e)
-    if (IGNORED.test(msg)) return
-    errors.push(`jsdomError: ${msg}`)
-  })
-  virtualConsole.on('error', (msg) => {
-    const text = String(msg)
-    if (IGNORED.test(text)) return
-    errors.push(`console.error: ${text}`)
-  })
+/**
+ * Boots the bundle against a given URL.
+ *
+ * The harness clears `#root` first: `dist/index.html` is prerendered, so it
+ * arrives with the homepage already in it. This file's job is to prove the
+ * *client* renders each route without JavaScript having run — the prerendered
+ * documents are asserted at the end, from the files themselves. Hydrating a
+ * homepage snapshot at /pricing would only prove that React can recover from a
+ * mismatch, which is not what anyone wants to rely on.
+ */
+const mountPage = async (url, options = {}) => {
+  const page = await mount({html, code, url, ignore: IGNORED, ...options})
+  errors.push(...page.errors)
+  return page
+}
 
-  const dom = new JSDOM(html.replace(/<script type="module"[^>]*><\/script>/g, ''), {
-    url,
-    pretendToBeVisual: true,
-    runScripts: 'dangerously',
-    virtualConsole,
-  })
-  const {window} = dom
-
-  // --- Minimal browser APIs jsdom lacks -----------------------------------
-  window.matchMedia = (query) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
-    removeEventListener() {},
-    dispatchEvent() {
-      return false
-    },
-  })
-
-  class NoopIO {
-    constructor(cb) {
-      this.cb = cb
-    }
-    observe(el) {
-      this.cb([{isIntersecting: true, target: el, intersectionRatio: 1}], this)
-    }
-    unobserve() {}
-    disconnect() {}
-  }
-  window.IntersectionObserver = NoopIO
-  window.ResizeObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  window.requestAnimationFrame = (cb) => window.setTimeout(() => cb(performance.now()), 16)
-  window.cancelAnimationFrame = (id) => window.clearTimeout(id)
-  window.scrollTo = () => {}
-  window.HTMLElement.prototype.scrollIntoView = () => {}
-  window.HTMLElement.prototype.scrollTo = () => {}
-  window.SVGElement.prototype.getBBox = () => ({x: 0, y: 0, width: 100, height: 20})
-  window.open = () => null
-
-  const scriptEl = window.document.createElement('script')
-  scriptEl.textContent = code
-  window.document.body.appendChild(scriptEl)
-
-  await new Promise((r) => setTimeout(r, 900))
-  return {dom, window, doc: window.document}
+/**
+ * Wait for the page to be *finished*, not for a number of milliseconds to pass.
+ *
+ * This used to be `sleep(900)`. Two assertions failed on one run and passed on
+ * the next two, which is what a fixed wait looks like when a lazy section is
+ * slower than the bet: the failure moves around and never reproduces. Waiting
+ * for children and then for the markup to stop changing is the real condition.
+ */
+async function ready(page) {
+  const root = page.doc.getElementById('root')
+  await waitFor(() => root && root.children.length > 0, 8000)
+  await settled(root, {timeoutMs: 8000})
+  return root
 }
 
 const checks = []
 const check = (label, ok) => checks.push([label, ok])
 
-/** Polls a predicate — lazy sections resolve on their own schedule. */
-async function waitFor(predicate, timeoutMs = 2000) {
-  const started = Date.now()
-  while (Date.now() - started < timeoutMs) {
-    const value = predicate()
-    if (value) return value
-    await new Promise((r) => setTimeout(r, 100))
-  }
-  return null
-}
 
 // ---------------------------------------------------------------- home page
 const home = await mountPage('http://localhost:5173/')
 const doc = home.doc
-const root = doc.getElementById('root')
+const root = await ready(home)
 const text = () => root?.textContent ?? ''
 
 check('#root has children', !!root && root.children.length > 0)
@@ -199,13 +155,17 @@ check('JSON-LD includes organization', /"@type":"ProfessionalService"/.test(html
 check('OG image exists in public/', existsSync('public/og-image.jpg'))
 check('no unreplaced html tokens in dist', !/\{\{[A-Z0-9_]+\}\}/.test(html))
 check('dist carries the build stamp', /name="kairven-build" content="[^"]+"/.test(html))
-check('dist noscript carries the real mailbox', /mailto:sameer@kairvenhq\.com/.test(html))
+check('home ships the real mailbox in its markup', /mailto:sameer@kairvenhq\.com/.test(html))
 check(
   'canonical url comes from SITE, not a literal',
   /<link rel="canonical" href="https:\/\/kairvenhq\.com\/" \/>/.test(html),
 )
 check('apple touch icon exists', existsSync('public/apple-touch-icon.png'))
-check('noscript fallback has pricing', /Signal\s+—\s+₹24,000\/mo/.test(html))
+// The no-JS fallback used to be the only pricing a crawler could read, and it
+// was a copy that had to be kept in sync by hand. The prerendered body replaces
+// it: the prices are in the document because the page was rendered, not because
+// someone retyped them into a <noscript>.
+check('home ships its pricing in the rendered markup', /24,000/.test(html))
 
 // ----------------------------------------------------------- contact details
 // The public business line is published on purpose — the AI front desk
@@ -250,12 +210,14 @@ try {
 // The domain had ten indexed URLs before this build. Each one must render its
 // own page, not the homepage behind a 200.
 const workPage = await mountPage('http://localhost:5173/work')
+await ready(workPage)
 const workText = workPage.doc.body.textContent ?? ''
 check('/work renders its own page', /Live builds, not mockups/i.test(workText))
 check('/work links a live build', !!workPage.doc.querySelector('a[href^="https://london-pro-plumbing"]'))
 check('/work lists the automation CRM', /Kairven Automation Workflow CRM/.test(workText))
 
 const contactPage = await mountPage('http://localhost:5173/contact')
+await ready(contactPage)
 const contactText = contactPage.doc.body.textContent ?? ''
 check('/contact renders its own page', /10-minute infrastructure audit/i.test(contactText))
 check(
@@ -266,6 +228,7 @@ check('/contact carries the MSME registration', /UDYAM-UP-43-0203082/.test(conta
 check('/contact offers the WhatsApp line', /WhatsApp/i.test(contactText))
 
 const auditPage = await mountPage('http://localhost:5173/audit')
+await ready(auditPage)
 check('/audit renders the diagnostic page', /Four questions/i.test(auditPage.doc.body.textContent ?? ''))
 check(
   '/audit does not claim to scan a site',
@@ -282,6 +245,7 @@ for (const page of [workPage, contactPage, auditPage]) {
 
 // ------------------------------------------------------------- /privacy route
 const privacy = await mountPage('http://localhost:5173/privacy')
+await ready(privacy)
 const ptext = privacy.doc.body.textContent ?? ''
 check('/privacy renders the notice', /Privacy notice/i.test(ptext))
 check('/privacy mentions the data collected', /name, your business name/i.test(ptext))
@@ -313,6 +277,7 @@ try {
 }
 
 const terms = await mountPage('http://localhost:5173/terms')
+await ready(terms)
 const termsText = terms.doc.body.textContent ?? ''
 check('/terms renders terms', /Terms of service/i.test(termsText))
 check(
@@ -324,6 +289,120 @@ try {
 } catch {
   /* already closed */
 }
+
+
+// ------------------------------------------------- prerendered documents
+// Every SEO statement about this build rests on these ten files, so they are
+// read from disk rather than rendered here. A document that only exists after
+// JavaScript runs is the thing the prerenderer was added to remove — asserting
+// it by mounting would pass against the broken build too.
+//
+// The list comes from the sitemap, which is the published claim about which URLs
+// exist. A URL in the sitemap with no document of its own is the soft-404 this
+// check exists to catch.
+const publishedPaths = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(
+  (m) => new URL(m[1]).pathname,
+)
+
+const documents = publishedPaths.map((path) => {
+  const file = path === '/' ? 'dist/index.html' : `dist${path.replace(/\/$/, '')}.html`
+  if (!existsSync(file)) return {path, html: ''}
+  return {path, html: readFileSync(file, 'utf8')}
+})
+
+check(`every sitemap URL has its own document (${publishedPaths.length})`, documents.every((d) => d.html))
+
+const canonicalOf = (htmlText) => /<link rel="canonical" href="([^"]*)"/.exec(htmlText)?.[1] ?? ''
+const titleOf = (htmlText) => /<title>([^<]*)<\/title>/.exec(htmlText)?.[1] ?? ''
+const descriptionOf = (htmlText) => /<meta name="description" content="([^"]*)"/.exec(htmlText)?.[1] ?? ''
+const h1Of = (htmlText) => /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(htmlText)?.[1].replace(/<[^>]*>/g, '').trim() ?? ''
+
+check(
+  'every prerendered canonical names its own URL',
+  documents.every((d) => canonicalOf(d.html) === `https://kairvenhq.com${d.path === '/' ? '/' : d.path}`),
+)
+check(
+  'every prerendered document has an h1',
+  documents.every((d) => h1Of(d.html).length > 8),
+)
+check(
+  'every prerendered document carries real body copy',
+  // 1200 characters of visible text: a shell with a nav and a footer is ~600.
+  documents.every((d) => (d.html.match(/>[^<>]{3,}</g) ?? []).join('').length > 1200),
+)
+check('titles are unique across documents', new Set(documents.map((d) => titleOf(d.html))).size === documents.length)
+check(
+  'descriptions are unique across documents',
+  new Set(documents.map((d) => descriptionOf(d.html))).size === documents.length,
+)
+check(
+  'no document still ships the no-JS fallback',
+  documents.every((d) => !/<noscript>/.test(d.html)),
+)
+check(
+  'no document hides content at opacity 0',
+  documents.every((d) => !/style="[^"]*opacity:\s*0/i.test(d.html)),
+)
+check(
+  '/services says what services are, in its markup',
+  /four|layer|ingress/i.test(documents.find((d) => d.path === '/services')?.html ?? ''),
+)
+
+// --------------------------------------- the document is the page it renders
+// The prerenderer and the app are two different renders of the same tree. If
+// they disagree, hydration has to patch the difference in the browser and the
+// prerendered document is a page Google saw and the visitor did not. The h1 is
+// the cheapest honest proxy for "the same page": it is unique per route, it is
+// the sentence the route exists to rank for, and it is the first thing a crawler
+// reads.
+const pricing = await mountPage('http://localhost:5173/pricing')
+await ready(pricing)
+const clientHeading = (pricing.doc.querySelector('#root h1')?.textContent ?? '').replace(/\s+/g, ' ').trim()
+const staticHeading = h1Of(documents.find((d) => d.path === '/pricing')?.html ?? '').replace(/\s+/g, ' ').trim()
+check(
+  'prerendered heading matches the client render',
+  clientHeading.length > 8 && clientHeading === staticHeading,
+)
+try {
+  pricing.dom.window.close()
+} catch {
+  /* already closed */
+}
+
+// ------------------------------------------------------------- hydration
+// The last untested seam: the prerendered document and the app agreeing well
+// enough that React adopts the markup instead of throwing it away. A mismatch
+// here is invisible in a screenshot and expensive on the LCP page — React
+// discards the server HTML for the subtree and re-renders it in the browser.
+//
+// Every document is hydrated, not just one. Three separate bugs were found by
+// running this on /pricing and would each have shipped silently: `React.lazy`
+// under Suspense (whole root discarded), CSS custom properties written as inline
+// style (prop mismatch on every page), and `data-value` set by an effect instead
+// of rendered ("extra attributes from the server"). Dev builds of React report
+// all three through console.error, which the harness captures.
+const hydrationFailures = []
+for (const document of documents) {
+  if (!document.html) continue
+  const page = await mountPage(`http://localhost:5173${document.path}`, {
+    html: document.html,
+    clearRoot: false,
+  })
+  await ready(page)
+  const late = page.errors.filter((e) => !IGNORED.some((re) => re.test(e)))
+  if (late.length) hydrationFailures.push(`${document.path}: ${late[0].slice(0, 160)}`)
+  try {
+    page.dom.window.close()
+  } catch {
+    /* already closed */
+  }
+}
+
+check(
+  `hydrating all ${documents.length} prerendered documents reports no mismatch`,
+  hydrationFailures.length === 0,
+)
+for (const failure of hydrationFailures) console.log(`        ${failure}`)
 
 // ------------------------------------------------------------------- report
 let failed = 0
@@ -337,7 +416,7 @@ if (errors.length) {
   errors.forEach((e) => console.log('  -', e))
 }
 
-const realErrors = errors.filter((e) => !IGNORED.test(e))
+const realErrors = errors.filter((e) => !IGNORED.some((re) => re.test(e)))
 
 if (realErrors.length || failed) {
   console.error(
