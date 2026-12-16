@@ -137,7 +137,14 @@ for (const doc of DOCUMENTS) {
   const document = composeDocument({base: html, doc, body, siteUrl: SITE.url})
   problems.push(...verifyDocument({html: document, doc, siteUrl: SITE.url}))
 
-  const target = doc.path === '/' ? BASE_HTML : join(ROOT, 'dist', doc.path.slice(1), 'index.html')
+  // `<route>.html`, not `<route>/index.html`.
+  //
+  // Measured on the preview deployment: a directory index answers `/audit` with a
+  // 301 to `/audit/`, so the URL in the sitemap and the URL the document is served
+  // from disagree, and `curl /audit` (no -L) prints nothing at all. Pages serves
+  // `<route>.html` at `<route>` with no redirect, which is the URL every link, every
+  // canonical and the sitemap already use.
+  const target = doc.path === '/' ? BASE_HTML : join(ROOT, 'dist', `${doc.path.slice(1)}.html`)
   mkdirSync(dirname(target), {recursive: true})
   writeFileSync(target, document)
 

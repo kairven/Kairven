@@ -70,7 +70,7 @@ const documentPaths = [...sitemap.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map
   }
 })
 const documents = documentPaths.filter(Boolean).map((path) => {
-  const file = path === '/' ? 'dist/index.html' : `dist${path.replace(/\/$/, '')}/index.html`
+  const file = path === '/' ? 'dist/index.html' : `dist${path.replace(/\/$/, '')}.html`
   return {path, html: existsSync(resolve(root, file)) ? read(file) : ''}
 })
 

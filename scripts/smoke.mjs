@@ -305,7 +305,7 @@ const publishedPaths = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<l
 )
 
 const documents = publishedPaths.map((path) => {
-  const file = path === '/' ? 'dist/index.html' : `dist${path.replace(/\/$/, '')}/index.html`
+  const file = path === '/' ? 'dist/index.html' : `dist${path.replace(/\/$/, '')}.html`
   if (!existsSync(file)) return {path, html: ''}
   return {path, html: readFileSync(file, 'utf8')}
 })
