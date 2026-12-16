@@ -9,7 +9,7 @@
 
 import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
-import {HTML_TOKENS, buildStamp, renderHtmlTokens} from '../vite.html-plugin'
+import {HTML_TOKENS, buildStamp, renderHtmlTokens, resolveBuildSha} from '../vite.html-plugin'
 import {SITE} from '../src/data/content'
 
 const template = readFileSync('index.html', 'utf8')
@@ -63,6 +63,23 @@ describe('rendering', () => {
       'content="dev"',
     )
   })
+  /**
+   * Three build environments, three variable names. A build that cannot name
+   * its own commit is unverifiable after upload: the production verifier would
+   * compare the live stamp against `dev` and fail a deploy that worked.
+   */
+  describe('resolveBuildSha', () => {
+    it('prefers our own variable, then Cloudflare Pages, then Actions', () => {
+      expect(resolveBuildSha({KAIRVEN_BUILD_SHA: 'aaa', CF_PAGES_COMMIT_SHA: 'bbb', GITHUB_SHA: 'ccc'})).toBe('aaa')
+      expect(resolveBuildSha({CF_PAGES_COMMIT_SHA: 'bbb', GITHUB_SHA: 'ccc'})).toBe('bbb')
+      expect(resolveBuildSha({GITHUB_SHA: 'ccc'})).toBe('ccc')
+    })
+
+    it('returns undefined when the environment says nothing', () => {
+      expect(resolveBuildSha({})).toBeUndefined()
+    })
+  })
+
 })
 
 describe('buildStamp', () => {

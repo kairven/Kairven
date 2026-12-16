@@ -12,7 +12,7 @@ and a DNS decision, and neither belongs in a chat window.
 | ✅ Domain truth changed to `https://kairvenhq.com` | one line in `src/data/content.ts` drives canonical, `og:url`, `og:image`, JSON-LD `@id` and the footer label |
 | ✅ All ten indexed URLs kept | `/services`, `/pricing`, `/work`, `/about`, `/audit`, `/contact`, `/faq` are real routes now, plus `/`, `/privacy`, `/terms` |
 | ✅ Sitemap, robots, `_redirects`, OG card, verifier, workflow | all moved to the new host |
-| ✅ Built and tested | 102 unit tests, 61 smoke assertions, including a render of each new page |
+| ✅ Built and tested | 125 unit tests, 70 smoke assertions, including a render of each new page |
 | ❌ Deploy | no Cloudflare token in this sandbox, and `api.cloudflare.com` is unreachable from it (`ECONNRESET`) |
 | ❌ Attach the custom domain | dashboard/API action on your account |
 
@@ -92,7 +92,7 @@ gh run rerun <run-id> --repo kairven/Kairven
 
 What happens then, with no further input:
 
-1. `npm ci` → typecheck, lint, **102 tests** → build with `KAIRVEN_BUILD_SHA` stamped into
+1. `npm ci` → typecheck, lint, **125 tests** → build with `KAIRVEN_BUILD_SHA` stamped into
    `<meta name="kairven-build">`.
 2. The artefact check refuses a document with unreplaced tokens or a missing stamp.
 3. Wrangler uploads `dist` **and** `./functions` (the Pages Function is the lead form).
@@ -102,6 +102,49 @@ What happens then, with no further input:
 
 Green now means "the domain is serving this commit". It is the first time that has been
 true in this repo.
+
+### If you connect the repository to Cloudflare Pages (Git integration)
+
+This path needs **no GitHub secrets at all** — Pages builds with its own credentials — but it
+has three settings that decide whether the cutover is safe, and one command that must not be
+what the build log shows:
+
+```
+✘ [ERROR] Missing entry-point to Worker script or to assets directory
+```
+
+That error means the project ran `npx wrangler deploy`, which is the **Workers** command. It
+does not read `pages_build_output_dir`, so it finds nothing to upload. The Pages equivalent is
+`wrangler pages deploy`, and the repository already knows where its output goes.
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Build command | `npm run build` | typecheck + build, 125 tests are already gated by CI |
+| Build output directory | `dist` | where Vite writes |
+| **Deploy command** | `npm run deploy` | asserts the release contract, then `wrangler pages deploy` (reads `wrangler.toml`: project `kairven`, dir `dist`) |
+| Production branch | the branch that contains the cutover | **see below — this is the one that bites** |
+| Env var (Production + Preview) | `KAIRVEN_WHATSAPP_NUMBER=917398948772` | without it the lead form returns 503 |
+| Env var (Production) | `PRODUCTION_URL=https://kairvenhq.com` | turns on the wrong-domain guard |
+
+**The production branch is the dangerous setting.** Pages publishes whatever branch you name,
+and this repository's `main` spent a phase pointing at `kairven.com` — a domain that answers
+nothing. A build from that branch is internally consistent (canonical, `og:url`, sitemap and
+`robots.txt` all agree) and uploads cleanly, replacing ten indexed URLs with three and
+repointing every canonical at a dead host. Nothing in the upload fails.
+
+`PRODUCTION_URL` is what makes that impossible: `npm run deploy` refuses to publish a build
+whose canonical and sitemap do not name the domain it is being served from — which is exactly
+what a pre-cutover build is. Merge the branch first, or point the production branch at the
+branch that contains the cutover, and let the assertion confirm it.
+
+**Do not run two deploys.** If Pages builds from Git *and* the GitHub workflow uploads, they
+race and the slower one wins silently. Pick one:
+
+- **Pages Git** — set the repository variable `CLOUDFLARE_GIT_INTEGRATION=true`. The workflow
+  then skips the upload and still verifies production (waiting up to 4.5 minutes for the Pages
+  build to finish), so a green tick still means "the domain serves this commit".
+- **GitHub Actions** — leave the variable unset and use the section above; no Git integration
+  on the Pages project.
 
 ### If the domain is attached to a *different* Pages project
 

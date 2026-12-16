@@ -41,6 +41,22 @@ export function readContactEmail(html) {
 }
 
 /**
+ * Should the verifier stop retrying and judge this response?
+ *
+ * Only when the edge has *settled on the build we are waiting for*. The earlier
+ * version of this predicate stopped at the first 200 carrying any non-`dev`
+ * stamp, which meant that during a rolling deploy it could evaluate the previous
+ * release and fail a deploy that was about to succeed a second later.
+ */
+export function isSettled({status, html, expectedSha}) {
+  if (status !== 200) return false
+  const stamp = readBuildStamp(html)
+  if (!stamp || stamp === 'dev') return false
+  if (!expectedSha) return true
+  return stamp === String(expectedSha).slice(0, 7)
+}
+
+/**
  * @param {object} input
  * @param {number} input.status         HTTP status of the homepage
  * @param {string} input.html           Homepage body

@@ -43,6 +43,21 @@ export function buildStamp(raw: string | undefined): string {
 }
 
 /**
+ * The commit this build came from.
+ *
+ * Three build environments set three different variables, and a build that
+ * cannot name its own commit cannot be verified after it is uploaded — the
+ * verifier would compare production against `dev` and fail a deploy that worked.
+ *
+ *   KAIRVEN_BUILD_SHA   our own GitHub Actions workflow
+ *   CF_PAGES_COMMIT_SHA Cloudflare Pages build environment (Git integration)
+ *   GITHUB_SHA          anything else running in Actions
+ */
+export function resolveBuildSha(env: Record<string, string | undefined> = process.env): string | undefined {
+  return env.KAIRVEN_BUILD_SHA ?? env.CF_PAGES_COMMIT_SHA ?? env.GITHUB_SHA
+}
+
+/**
  * Pure substitution — exported so it can be unit-tested without a dev server.
  * Throws on a token it does not recognise, which turns a typo into a failed
  * build rather than a broken meta tag in production.
@@ -74,7 +89,7 @@ export function htmlTokens(): Plugin {
   return {
     name: 'kairven-html-tokens',
     transformIndexHtml(html) {
-      return renderHtmlTokens(html, {buildSha: process.env.KAIRVEN_BUILD_SHA})
+      return renderHtmlTokens(html, {buildSha: resolveBuildSha()})
     },
   }
 }

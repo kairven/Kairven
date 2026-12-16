@@ -8,6 +8,15 @@ name: Deploy to Cloudflare Pages
 # static assets with no Functions, and /api/route-to-whatsapp then falls through
 # _redirects to index.html — the lead form breaks with no error anywhere.
 #
+# There are two ways this site can reach the internet, and the job must never
+# fight itself over which one wins:
+#
+#   actions    (default) this workflow uploads dist/ itself.
+#   pages-git  the Cloudflare Pages project builds from Git on its own. Set the
+#              repository variable CLOUDFLARE_GIT_INTEGRATION=true and this job
+#              stops uploading and becomes the verifier — two uploads of the same
+#              commit race otherwise, and the loser is whichever finishes first.
+#
 # Two rules this file follows, both learned the hard way:
 #
 #   1. A skip is never a success. If the Cloudflare secrets are missing the job
@@ -85,13 +94,27 @@ jobs:
           grep -q "name=\"kairven-build\" content=\"${GITHUB_SHA:0:7}\"" dist/index.html \
             || { echo "::error::build stamp missing or does not match ${GITHUB_SHA:0:7}"; exit 1; }
 
-      - name: Require Cloudflare credentials
+      # The release contract is checked on the artefact, not on the intention:
+      # canonical, og:url, every sitemap entry and the robots declaration must
+      # all name PRODUCTION_URL's host, and the document must carry this commit.
+      # It is also in `npm run verify`; here it is the last gate before upload,
+      # and it is the one that stops an older branch from replacing the domain.
+      - name: Assert the release contract
+        run: npm run assert:release
+
+      - name: Decide who deploys
         id: creds
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_DEPLOY: ${{ vars.CLOUDFLARE_GIT_INTEGRATION }}
         run: |
           set -euo pipefail
+          if [ "${GIT_DEPLOY}" = "true" ]; then
+            echo "ready=git" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare Pages builds from Git (CLOUDFLARE_GIT_INTEGRATION=true). This job verifies production instead of uploading it."
+            exit 0
+          fi
           if [ -n "${CF_TOKEN}" ] && [ -n "${CF_ACCOUNT}" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -121,9 +144,11 @@ jobs:
       # Fails the job when the upload did not take, the Functions directory was
       # dropped, or the edge is still serving the previous release.
       - name: Verify production
-        if: steps.creds.outputs.ready == 'true'
+        if: steps.creds.outputs.ready == 'true' || steps.creds.outputs.ready == 'git'
         env:
           GITHUB_SHA: ${{ github.sha }}
-          CHECK_LIVE_ATTEMPTS: '6'
-          CHECK_LIVE_DELAY_MS: '10000'
+          # A Pages Git build starts after the push, so production needs longer
+          # to catch up: 18 x 15s ≈ 4.5 minutes versus 6 x 10s after our upload.
+          CHECK_LIVE_ATTEMPTS: ${{ steps.creds.outputs.ready == 'git' && '18' || '6' }}
+          CHECK_LIVE_DELAY_MS: ${{ steps.creds.outputs.ready == 'git' && '15000' || '10000' }}
         run: node scripts/check-live.mjs "$PRODUCTION_URL" "$GITHUB_SHA" dist/index.html

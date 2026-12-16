@@ -14,7 +14,7 @@
  * so a deploy that silently did nothing turns the job red within a minute.
  */
 import {readFileSync} from 'node:fs'
-import {assessLive, readBuildStamp, readContactEmail} from './live-assessment.mjs'
+import {assessLive, isSettled, readContactEmail} from './live-assessment.mjs'
 
 const baseUrl = (process.argv[2] || process.env.PRODUCTION_URL || 'https://kairvenhq.com').replace(
   /\/+$/,
@@ -28,8 +28,12 @@ const DELAY_MS = Number(process.env.CHECK_LIVE_DELAY_MS ?? 10_000)
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Edge caches revalidate; a first request after upload can still be the old one. */
-async function fetchWithRetry(url, {attempts = ATTEMPTS} = {}) {
+/**
+ * Edge caches revalidate; a first request after upload can still be the old one
+ * — or, when Pages is still building the commit, the previous release entirely.
+ * Keep asking until the build we are waiting for is the one being served.
+ */
+async function fetchWithRetry(url, {attempts = ATTEMPTS, expectedSha = ''} = {}) {
   let last = null
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
@@ -39,8 +43,8 @@ async function fetchWithRetry(url, {attempts = ATTEMPTS} = {}) {
       })
       const body = await res.text()
       last = {status: res.status, html: body}
-      // Retry only while the edge is handing back something unpublishable.
-      if (res.status === 200 && readBuildStamp(body) !== 'dev') return last
+      // Retry while the edge is handing back something other than our build.
+      if (isSettled({status: res.status, html: body, expectedSha})) return last
     } catch (error) {
       last = {status: 0, html: '', error: error instanceof Error ? error.message : String(error)}
     }
@@ -59,7 +63,7 @@ if (builtHtmlPath) {
   }
 }
 
-const home = await fetchWithRetry(`${baseUrl}/`)
+const home = await fetchWithRetry(`${baseUrl}/`, {expectedSha})
 
 let endpointStatus = 0
 try {

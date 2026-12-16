@@ -19,7 +19,9 @@
     "smoke:bundle": "esbuild src/main.tsx --bundle --format=iife --outfile=.smoke/bundle.js --loader:.css=empty --alias:@=./src --define:import.meta.env='{\"DEV\":true,\"PROD\":false,\"MODE\":\"development\",\"BASE_URL\":\"/\"}' --define:process.env.NODE_ENV='\"development\"' --jsx=automatic --log-level=warning",
     "smoke": "node scripts/smoke.mjs",
     "check:live": "node scripts/check-live.mjs",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run smoke:bundle && npm run smoke",
+    "assert:release": "node scripts/assert-release.mjs",
+    "deploy": "npm run assert:release && wrangler pages deploy",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run assert:release && npm run smoke:bundle && npm run smoke",
     "og:image": "node scripts/generate-og.mjs"
   },
   "repository": {
@@ -63,6 +65,7 @@
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.0.0",
     "vite": "^5.4.21",
-    "vitest": "^3.0.0"
+    "vitest": "^3.0.0",
+    "wrangler": "^4.173.1"
   }
 }

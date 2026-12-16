@@ -7,7 +7,7 @@
  */
 
 import {describe, expect, it} from 'vitest'
-import {assessLive, readBuildStamp, readContactEmail} from '../scripts/live-assessment.mjs'
+import {assessLive, isSettled, readBuildStamp, readContactEmail} from '../scripts/live-assessment.mjs'
 
 const page = (stamp, email = 'sameer@kairvenhq.com') =>
   `<!doctype html><head><meta name="kairven-build" content="${stamp}"></head>` +
@@ -69,6 +69,34 @@ describe('assessLive', () => {
   it('treats a dev stamp as unpublishable', () => {
     expect(assessLive({...healthy, html: page('dev')}).ok).toBe(false)
   })
+  /**
+   * A rolling deploy must not be judged on the previous release. The verifier
+   * retries until the edge serves *this* commit, and gives up only when it has
+   * exhausted its attempts.
+   */
+  describe('isSettled', () => {
+    const doc = (sha) => `<meta name="kairven-build" content="${sha}">`
+
+    it('waits while an older build is still being served', () => {
+      expect(isSettled({status: 200, html: doc('2f649af'), expectedSha: '1310ca6'})).toBe(false)
+    })
+
+    it('settles on the commit it is waiting for', () => {
+      expect(isSettled({status: 200, html: doc('1310ca6'), expectedSha: '1310ca6abc123'})).toBe(true)
+    })
+
+    it('accepts any real build when no commit is specified', () => {
+      expect(isSettled({status: 200, html: doc('2f649af')})).toBe(true)
+    })
+
+    it('never settles on dev, a 404 or a non-200', () => {
+      expect(isSettled({status: 200, html: doc('dev')})).toBe(false)
+      expect(isSettled({status: 200, html: '<html></html>'})).toBe(false)
+      expect(isSettled({status: 404, html: doc('1310ca6')})).toBe(false)
+      expect(isSettled({status: 0, html: ''})).toBe(false)
+    })
+  })
+
 })
 
 describe('readers', () => {
