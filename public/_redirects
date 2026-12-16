@@ -2,9 +2,19 @@
 # so these rules only ever catch document requests — which keeps shared deep
 # links like /#pricing and /privacy working on a cold load.
 
-# Real, linkable legal URLs (rendered client-side by src/App.tsx).
-/privacy  /index.html  200
-/terms    /index.html  200
+# Every document route is served the same shell and rendered client-side by
+# src/App.tsx. Listed explicitly rather than leaning on the catch-all: these are
+# the ten URLs the domain already had indexed, and a route that silently falls
+# through to "/" is a soft-404.
+/services  /index.html  200
+/pricing   /index.html  200
+/work      /index.html  200
+/about     /index.html  200
+/audit     /index.html  200
+/contact   /index.html  200
+/faq       /index.html  200
+/privacy   /index.html  200
+/terms     /index.html  200
 
 # SPA fallback. Keep last.
 /*  /index.html  200

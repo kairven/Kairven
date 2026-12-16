@@ -141,7 +141,7 @@ ctx.stroke()
 
 ctx.font = '17px JetBrains'
 ctx.fillStyle = 'rgba(212,255,0,0.9)'
-ctx.fillText('kairven.com', 96, 566)
+ctx.fillText('kairvenhq.com', 96, 566)
 ctx.fillStyle = 'rgba(138,138,148,0.8)'
 ctx.fillText('WHATSAPP  ·  LEAD LEDGER  ·  SEARCH PRESENCE', 96, 596)
 

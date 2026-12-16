@@ -202,7 +202,7 @@ check('dist carries the build stamp', /name="kairven-build" content="[^"]+"/.tes
 check('dist noscript carries the real mailbox', /mailto:sameer@kairvenhq\.com/.test(html))
 check(
   'canonical url comes from SITE, not a literal',
-  /<link rel="canonical" href="https:\/\/kairven\.com\/" \/>/.test(html),
+  /<link rel="canonical" href="https:\/\/kairvenhq\.com\/" \/>/.test(html),
 )
 check('apple touch icon exists', existsSync('public/apple-touch-icon.png'))
 check('noscript fallback has pricing', /Signal\s+—\s+₹24,000\/mo/.test(html))
@@ -246,11 +246,64 @@ try {
   /* already closed */
 }
 
+// ------------------------------------------------------------ sub-pages
+// The domain had ten indexed URLs before this build. Each one must render its
+// own page, not the homepage behind a 200.
+const workPage = await mountPage('http://localhost:5173/work')
+const workText = workPage.doc.body.textContent ?? ''
+check('/work renders its own page', /Live builds, not mockups/i.test(workText))
+check('/work links a live build', !!workPage.doc.querySelector('a[href^="https://london-pro-plumbing"]'))
+check('/work lists the automation CRM', /Kairven Automation Workflow CRM/.test(workText))
+
+const contactPage = await mountPage('http://localhost:5173/contact')
+const contactText = contactPage.doc.body.textContent ?? ''
+check('/contact renders its own page', /10-minute infrastructure audit/i.test(contactText))
+check(
+  '/contact keeps the published booking link',
+  !!contactPage.doc.querySelector('a[href="https://calendly.com/sameer-kairvenhq"]'),
+)
+check('/contact carries the MSME registration', /UDYAM-UP-43-0203082/.test(contactText))
+check('/contact offers the WhatsApp line', /WhatsApp/i.test(contactText))
+
+const auditPage = await mountPage('http://localhost:5173/audit')
+check('/audit renders the diagnostic page', /Four questions/i.test(auditPage.doc.body.textContent ?? ''))
+check(
+  '/audit does not claim to scan a site',
+  /not a scan of your website/i.test(auditPage.doc.body.textContent ?? ''),
+)
+
+for (const page of [workPage, contactPage, auditPage]) {
+  try {
+    page.dom.window.close()
+  } catch {
+    /* already closed */
+  }
+}
+
 // ------------------------------------------------------------- /privacy route
 const privacy = await mountPage('http://localhost:5173/privacy')
 const ptext = privacy.doc.body.textContent ?? ''
 check('/privacy renders the notice', /Privacy notice/i.test(ptext))
 check('/privacy mentions the data collected', /name, your business name/i.test(ptext))
+// The site sells into IN/US/UK/AU. A notice that names only one regime is a gap
+// that would only surface in a dispute, so each one is asserted here.
+check('/privacy covers India (DPDP)', /Digital Personal Data Protection Act/i.test(ptext))
+check('/privacy covers the UK (UK GDPR + ICO)', /UK GDPR/i.test(ptext) && /ICO\b/.test(ptext))
+check('/privacy covers the EU (GDPR)', /European Union \(GDPR\)|GDPR/i.test(ptext))
+check(
+  '/privacy covers Australia (Privacy Act 1988 + OAIC)',
+  /Privacy Act 1988/i.test(ptext) && /OAIC/.test(ptext),
+)
+check('/privacy covers California (CCPA/CPRA)', /CCPA\/CPRA/i.test(ptext))
+check('/privacy names the cross-border transfer', /International transfers|standard contractual clauses/i.test(ptext))
+check(
+  '/privacy discloses the scorecard answers and score',
+  /four-question scorecard/i.test(ptext) && /0–100 score/i.test(ptext),
+)
+check(
+  '/privacy states the score is not automated decision-making',
+  /does not produce legal|advisory/i.test(ptext),
+)
 check('/privacy has a main landmark', !!privacy.doc.querySelector('main#main'))
 check('/privacy links back home', !!privacy.doc.querySelector('a[href="/"]'))
 try {
@@ -260,7 +313,12 @@ try {
 }
 
 const terms = await mountPage('http://localhost:5173/terms')
-check('/terms renders terms', /Terms of service/i.test(terms.doc.body.textContent ?? ''))
+const termsText = terms.doc.body.textContent ?? ''
+check('/terms renders terms', /Terms of service/i.test(termsText))
+check(
+  '/terms preserves non-excludable consumer rights',
+  /mandatory consumer law/i.test(termsText),
+)
 try {
   terms.dom.window.close()
 } catch {

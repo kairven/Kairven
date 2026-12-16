@@ -37,8 +37,20 @@ export function Navbar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  /**
+   * On a subpage (`/services`, `/work`, …) there is nothing to scroll to, so a
+   * bare anchor is a dead click. Navigate to the home page with the hash
+   * instead; on the home page, keep the smooth-scroll behaviour.
+   */
+  const onHomePage =
+    typeof window === 'undefined' || window.location.pathname.replace(/\/+$/, '') === ''
+
   const go = (id: string) => {
     setMobileOpen(false)
+    if (!onHomePage) {
+      window.location.assign(id === 'top' ? '/' : `/#${id}`)
+      return
+    }
     // Let the mobile sheet finish collapsing before measuring the target.
     window.setTimeout(() => scrollToId(id), mobileOpen ? 220 : 0)
   }

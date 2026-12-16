@@ -28,7 +28,9 @@ export const UNVERIFIED_MARKER = '[UNVERIFIED]'
 /** Facts used by the footer, legal pages and generated JSON-LD. */
 export const SITE = {
   name: 'Kairven',
-  url: 'https://kairven.com',
+  /** The domain the business actually operates. Every canonical, og:url, JSON-LD
+   *  @id and sitemap entry is derived from this one line. */
+  url: 'https://kairvenhq.com',
   email: 'sameer@kairvenhq.com',
   founder: 'Mohammad Sameer Khan',
   locality: 'Kanpur',
@@ -568,3 +570,110 @@ export const CONSOLE_FEED: readonly {time: string; text: string; kind: 'in' | 'a
 
 export const CONSOLE_LABEL =
   'Sample workspace. This is how a Kairven engine looks while it runs — the leads, slots and times are illustrative, not client data.'
+
+/* ===========================================================================
+ *  The public site: kairvenhq.com
+ * ===========================================================================
+ *  This build is deployed to kairvenhq.com, which already served ten indexable
+ *  URLs. The single-page build only had three, so a straight swap would have
+ *  deleted seven pages that Google has indexed since November 2026 — including
+ *  /services, /pricing and /audit at priority 0.9.
+ *
+ *  Every one of those paths is now a real route (see `pageRoute`), the sitemap
+ *  lists all ten, and `public/_redirects` maps any legacy URL the build does not
+ *  own. Losing an indexed URL on a domain move is a self-inflicted wound; this
+ *  file plus the router is the dressing.
+ */
+
+export const CONTACT = {
+  /** Booking link published on the live contact page. */
+  calendlyUrl: 'https://calendly.com/sameer-kairvenhq',
+  /** MSME registration — a verifiable fact about the business, not a claim. */
+  udyam: 'UDYAM-UP-43-0203082',
+  founded: 'October 2021',
+} as const
+
+export type WorkItem = {
+  name: string
+  url: string
+  kind: 'client' | 'internal'
+  blurb: string
+  tags: readonly string[]
+}
+
+/**
+ * Live deployments. Every URL below is reachable; a "portfolio" that cannot be
+ * opened is a mockup, and the point of this section is that these are not.
+ */
+export const WORK_ITEMS: readonly WorkItem[] = [
+  {
+    name: 'London Pro Plumbing',
+    url: 'https://london-pro-plumbing-g85a.bolt.host/',
+    kind: 'client',
+    blurb:
+      'A plumbing contractor where the whole job is winning the emergency call. A visitor with a burst pipe is not reading a brochure.',
+    tags: ['Emergency-first layout', 'Click-to-call', 'Local intent copy'],
+  },
+  {
+    name: 'Construction Contractor Site',
+    url: 'https://constructionwebsitemadebykairven.base44.app/',
+    kind: 'client',
+    blurb:
+      'A construction firm’s site built to turn a portfolio of finished work into qualified enquiries for large-ticket projects.',
+    tags: ['Project showcase', 'Enquiry funnel', 'Service structure'],
+  },
+  {
+    name: 'Smile Dental Clinic',
+    url: 'https://smile-dental-clinic-tdx3.bolt.host/',
+    kind: 'client',
+    blurb:
+      'A dental practice focused on appointment conversion and treatment discovery, where the competitor is often one phone call away.',
+    tags: ['Appointment funnel', 'Treatment pages', 'Local SEO'],
+  },
+  {
+    name: 'UPVC Windows — Promotign',
+    url: 'https://upvc-windows-promoti-ignn.bolt.host/',
+    kind: 'client',
+    blurb:
+      'A windows and doors manufacturer that has to make a considered, high-consideration purchase feel straightforward.',
+    tags: ['Product catalogue', 'Quote request', 'Trust signals'],
+  },
+  {
+    name: 'Kairven Automation Workflow CRM',
+    url: 'https://kairven-automation-os.lovable.app/',
+    kind: 'internal',
+    blurb:
+      'The automation layer behind the 60-second lead response: an inbound lead is captured, routed and assigned before a competitor opens their inbox.',
+    tags: ['Lead routing', 'Workflow automation', 'CRM pipeline'],
+  },
+  {
+    name: 'Kairven Dashboard',
+    url: 'https://kairven-operating-system.lovable.app/',
+    kind: 'internal',
+    blurb:
+      'The client-facing view of the system — pipeline, lead response times and system health in one place.',
+    tags: ['Reporting', 'Pipeline visibility', 'System health'],
+  },
+] as const
+
+export type PageRoute =
+  | 'services'
+  | 'pricing'
+  | 'work'
+  | 'about'
+  | 'audit'
+  | 'contact'
+  | 'faq'
+
+/** Indexable pages beyond home. Each is a real route and a sitemap entry. */
+export const PAGE_ROUTES: readonly PageRoute[] = [
+  'services',
+  'pricing',
+  'work',
+  'about',
+  'audit',
+  'contact',
+  'faq',
+] as const
+
+export const SITE_PATHS = ['/', '/privacy', '/terms', ...PAGE_ROUTES.map((p) => `/${p}`)] as const

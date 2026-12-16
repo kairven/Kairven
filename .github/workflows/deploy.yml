@@ -2,11 +2,20 @@ name: Deploy to Cloudflare Pages
 
 # Deploys production from `main` only. Feature branches are covered by CI.
 #
-# The deploy step runs `wrangler pages deploy dist` from the REPOSITORY ROOT on
-# purpose: Wrangler resolves Pages Functions from ./functions relative to the
-# working directory. Deploying with a different CWD (or relying on api/) uploads
-# static assets with no Functions, and /api/route-to-whatsapp then falls through
-# _redirects to index.html — the lead form breaks with no error anywhere.
+# The deploy target is a Worker with static assets (`Workers Builds: kairven`),
+# not a Pages project: `wrangler deploy` reads wrangler.toml, which names
+# src/worker.ts as the entry, ./dist as the asset directory and the ASSETS
+# binding the entry serves documents from. Deploy from the REPOSITORY ROOT —
+# anywhere else and neither the entry nor the assets are found.
+#
+# There are two ways this site can reach the internet, and the job must never
+# fight itself over which one wins:
+#
+#   actions    (default) this workflow uploads dist/ itself.
+#   pages-git  the Cloudflare Pages project builds from Git on its own. Set the
+#              repository variable CLOUDFLARE_GIT_INTEGRATION=true and this job
+#              stops uploading and becomes the verifier — two uploads of the same
+#              commit race otherwise, and the loser is whichever finishes first.
 #
 # Two rules this file follows, both learned the hard way:
 #
@@ -35,7 +44,12 @@ permissions:
   deployments: write
 
 env:
-  PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://kairven.com' }}
+  # The domain the site actually runs on. Override with a repository variable
+  # when deploying to a preview host.
+  PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://kairvenhq.com' }}
+  # The Worker that owns the custom domain is named in wrangler.toml. If
+  # kairvenhq.com is attached to a different service, that is the line to change:
+  # deploying the wrong name "succeeds" and leaves the domain untouched.
 
 jobs:
   deploy:
@@ -67,8 +81,10 @@ jobs:
       - name: Verify build artefacts
         run: |
           set -euo pipefail
-          test -f functions/api/route-to-whatsapp.ts
+          test -f src/worker.ts
           test -f dist/index.html
+          # The Worker entry must import the shared handler, not reimplement it.
+          grep -q "server/whatsapp" src/worker.ts
           # The HTML token plugin must have run: an unreplaced token or a missing
           # stamp here means the document shipped without its contact details.
           if grep -q '{{[A-Z0-9_]*}}' dist/index.html; then
@@ -79,13 +95,27 @@ jobs:
           grep -q "name=\"kairven-build\" content=\"${GITHUB_SHA:0:7}\"" dist/index.html \
             || { echo "::error::build stamp missing or does not match ${GITHUB_SHA:0:7}"; exit 1; }
 
-      - name: Require Cloudflare credentials
+      # The release contract is checked on the artefact, not on the intention:
+      # canonical, og:url, every sitemap entry and the robots declaration must
+      # all name PRODUCTION_URL's host, and the document must carry this commit.
+      # It is also in `npm run verify`; here it is the last gate before upload,
+      # and it is the one that stops an older branch from replacing the domain.
+      - name: Assert the release contract
+        run: npm run assert:release
+
+      - name: Decide who deploys
         id: creds
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_DEPLOY: ${{ vars.CLOUDFLARE_GIT_INTEGRATION }}
         run: |
           set -euo pipefail
+          if [ "${GIT_DEPLOY}" = "true" ]; then
+            echo "ready=git" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare Pages builds from Git (CLOUDFLARE_GIT_INTEGRATION=true). This job verifies production instead of uploading it."
+            exit 0
+          fi
           if [ -n "${CF_TOKEN}" ] && [ -n "${CF_ACCOUNT}" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -109,15 +139,17 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Run from the repo root so Wrangler finds ./functions.
-          command: pages deploy dist --project-name=kairven
+          # Reads wrangler.toml: entry src/worker.ts, assets ./dist, binding ASSETS.
+          command: deploy
 
       # Fails the job when the upload did not take, the Functions directory was
       # dropped, or the edge is still serving the previous release.
       - name: Verify production
-        if: steps.creds.outputs.ready == 'true'
+        if: steps.creds.outputs.ready == 'true' || steps.creds.outputs.ready == 'git'
         env:
           GITHUB_SHA: ${{ github.sha }}
-          CHECK_LIVE_ATTEMPTS: '6'
-          CHECK_LIVE_DELAY_MS: '10000'
+          # A Pages Git build starts after the push, so production needs longer
+          # to catch up: 18 x 15s ≈ 4.5 minutes versus 6 x 10s after our upload.
+          CHECK_LIVE_ATTEMPTS: ${{ steps.creds.outputs.ready == 'git' && '18' || '6' }}
+          CHECK_LIVE_DELAY_MS: ${{ steps.creds.outputs.ready == 'git' && '15000' || '10000' }}
         run: node scripts/check-live.mjs "$PRODUCTION_URL" "$GITHUB_SHA" dist/index.html

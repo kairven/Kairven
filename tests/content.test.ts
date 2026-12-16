@@ -7,6 +7,7 @@
  * point at the business.
  */
 
+import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
 import {
   CONSOLE_COLUMNS,
@@ -16,6 +17,7 @@ import {
   SCORECARD,
   SIGNAL_STAGES,
   SITE,
+  SITE_PATHS,
   VERTICALS,
   stageOf,
   leakScore,
@@ -135,5 +137,34 @@ describe('the console is presented as a sample', () => {
     expect(stageOf(PIPELINE[0]!)).toEqual({index: '01', title: 'Capture'})
     expect(stageOf(PIPELINE[4]!)).toEqual({index: '03', title: 'Book'})
     expect(stageOf(PIPELINE[6]!)).toEqual({index: '04', title: 'Retain'})
+  })
+})
+
+
+describe('the public domain', () => {
+  it('is the domain the business actually runs on', () => {
+    expect(SITE.url).toBe('https://kairvenhq.com')
+    expect(SITE.email.endsWith('@kairvenhq.com')).toBe(true)
+  })
+
+  it('is the host in the sitemap, for every indexed path', () => {
+    const sitemap = readFileSync('public/sitemap.xml', 'utf8')
+    const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!)
+    expect(locs).toHaveLength(SITE_PATHS.length)
+    for (const path of SITE_PATHS) expect(locs).toContain(`${SITE.url}${path}`)
+  })
+
+  it('is the host in robots.txt', () => {
+    const robots = readFileSync('public/robots.txt', 'utf8')
+    expect(robots).toContain(`Sitemap: ${SITE.url}/sitemap.xml`)
+  })
+
+  it('routes every advertised page instead of falling through to home', () => {
+    const redirects = readFileSync('public/_redirects', 'utf8')
+    for (const path of SITE_PATHS.slice(1)) {
+      expect(redirects, `${path} is in the sitemap but not routed`).toContain(
+        `${path}`,
+      )
+    }
   })
 })

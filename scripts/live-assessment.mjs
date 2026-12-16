@@ -41,15 +41,32 @@ export function readContactEmail(html) {
 }
 
 /**
+ * Should the verifier stop retrying and judge this response?
+ *
+ * Only when the edge has *settled on the build we are waiting for*. The earlier
+ * version of this predicate stopped at the first 200 carrying any non-`dev`
+ * stamp, which meant that during a rolling deploy it could evaluate the previous
+ * release and fail a deploy that was about to succeed a second later.
+ */
+export function isSettled({status, html, expectedSha}) {
+  if (status !== 200) return false
+  const stamp = readBuildStamp(html)
+  if (!stamp || stamp === 'dev') return false
+  if (!expectedSha) return true
+  return stamp === String(expectedSha).slice(0, 7)
+}
+
+/**
  * @param {object} input
  * @param {number} input.status         HTTP status of the homepage
  * @param {string} input.html           Homepage body
  * @param {number} input.endpointStatus HTTP status of GET /api/route-to-whatsapp
  * @param {string} [input.expectedSha]  Commit SHA that was deployed
  * @param {string} [input.expectedEmail] Email from the built dist/index.html
+ * @param {{path: string, status: number}[]} [input.routes] Document routes probed live
  * @returns {{ok: boolean, stamp: string, checks: {label: string, ok: boolean, detail: string}[]}}
  */
-export function assessLive({status, html, endpointStatus, expectedSha, expectedEmail}) {
+export function assessLive({status, html, endpointStatus, expectedSha, expectedEmail, routes = []}) {
   const checks = []
   const check = (label, ok, detail) => checks.push({label, ok: Boolean(ok), detail})
 
@@ -78,9 +95,24 @@ export function assessLive({status, html, endpointStatus, expectedSha, expectedE
     endpointStatus === 405,
     endpointStatus === 405
       ? 'GET /api/route-to-whatsapp → 405'
-      : `GET /api/route-to-whatsapp → ${endpointStatus}. 200 means the Pages Function did not ` +
-          'upload and the form now returns HTML instead of a wa.me link.',
+      : `GET /api/route-to-whatsapp → ${endpointStatus}. 200 means the Worker entry did not ` +
+          'receive the request and the form now gets HTML instead of a wa.me link.',
   )
+
+  // Route parity, proven in production. Every URL in the built sitemap must
+  // answer 200 — a deploy that drops a page behind the SPA fallback still
+  // returns 200 with the shell, so the sitemap is checked against itself here
+  // and the per-page content is asserted in the smoke suite.
+  if (routes.length) {
+    const broken = routes.filter((route) => route.status !== 200)
+    check(
+      'every published route responds 200',
+      broken.length === 0,
+      broken.length === 0
+        ? `${routes.length} routes`
+        : broken.map((route) => `${route.path} → ${route.status}`).join(', '),
+    )
+  }
 
   if (expectedEmail) {
     check(
