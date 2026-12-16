@@ -141,15 +141,20 @@ Web-standard code; everything else is a shim.
 | File | Runtime |
 | --- | --- |
 | `server/whatsapp.ts` | The only implementation (Request → Response) |
-| `functions/api/route-to-whatsapp.ts` | **Cloudflare Pages** — production |
+| `src/worker.ts` | **Cloudflare Worker** — the production entry: `/api/route-to-whatsapp` plus the SPA fallback |
+| `functions/api/route-to-whatsapp.ts` | Cloudflare Pages adapter (same core) |
 | `api/route-to-whatsapp.ts` | Vercel / Netlify adapter (portability) |
 | `vite.audit-plugin.ts` | Dev + preview middleware |
 
-> **Cloudflare-specific:** Pages only compiles Functions from a `functions/`
-> directory at the root of the deploy. A route that exists only in `api/` is never
-> uploaded — the request falls through `_redirects` to `index.html`, and the form
-> receives HTML where it expects JSON. This was a real production bug in an
-> earlier revision of this branch; do not "simplify" `functions/` away.
+> **Why there is a Worker entry.** The Cloudflare service this repository is
+> connected to (`Workers Builds: kairven`) is a Worker with static assets, not a
+> Pages project. A Worker deploy needs `main` and an assets directory; with only
+> the Pages-style `pages_build_output_dir` in the config it failed with
+> *"Missing entry-point to Worker script or to assets directory"* even though
+> `dist/` had built fine. `src/worker.ts` is that entry, and it exists so the
+> fallback can be explicit: an unknown `/api/*` path returns JSON 404, never the
+> SPA shell — returning HTML where the browser expects JSON is the silent
+> lead-loss bug this codebase has now fixed twice.
 
 ### Configuration
 
@@ -164,7 +169,7 @@ Web-standard code; everything else is a shim.
 | `KAIRVEN_WA_NOTIFY_TO` | no | Override the notification destination |
 
 ```bash
-npx wrangler pages secret put KAIRVEN_WHATSAPP_NUMBER --project-name kairven
+npx wrangler secret put KAIRVEN_WHATSAPP_NUMBER     # Worker (production)
 ```
 
 Never prefix these with `VITE_` — that inlines them into the client bundle at
@@ -198,7 +203,7 @@ for every one of these paths in `tests/whatsapp.test.ts`.
 
 ---
 
-## Deploy (Cloudflare Pages → kairvenhq.com)
+## Deploy (Cloudflare Worker → kairvenhq.com)
 
 The production domain is **kairvenhq.com**, and it already had ten indexed URLs before this
 build existed. Every one of them is a real route (`src/data/content.ts` → `PAGE_ROUTES`,
@@ -208,11 +213,26 @@ including preflight DNS checks and rollback, is in
 [`docs/domain-cutover.md`](docs/domain-cutover.md).
 
 ```bash
-npm run build
-npx wrangler pages deploy dist --project-name=kairven
+npm run deploy        # assert the release contract, then wrangler deploy
 ```
 
-Run that **from the repository root** so Wrangler finds `./functions`.
+That is the whole command, and it is also what the connected Cloudflare build
+should run. It reads `wrangler.toml`: entry `src/worker.ts`, assets `./dist`,
+binding `ASSETS`. Run it **from the repository root**.
+
+`npm run deploy` first runs `npm run assert:release`, which refuses to publish a
+build whose canonical, `og:url`, sitemap and `robots.txt` do not name the domain
+it is being served from (`PRODUCTION_URL`) or whose document carries no commit
+stamp. That gate exists because a build from a pre-cutover branch is internally
+consistent and uploads cleanly — it would simply repoint ten indexed URLs at a
+host that does not answer, and nothing in the upload would complain.
+
+If `kairvenhq.com` turns out to sit on a **Pages** project instead, the same
+build deploys there with the Pages config:
+
+```bash
+npm run deploy:pages   # assert:release && wrangler pages deploy dist --config wrangler.pages.toml
+```
 
 ### The workflow will not lie to you
 
@@ -237,7 +257,8 @@ failed at both:
    | homepage 200 | the site being down entirely |
    | `<meta name="kairven-build">` equals the short SHA just pushed | an edge cache still serving the previous release |
    | served document's `mailto:` matches the built one | a stale or partially uploaded deploy |
-   | `GET /api/route-to-whatsapp` → **405** | `./functions` not uploaded — the form returning HTML instead of a `wa.me` link, with no error anywhere |
+   | `GET /api/route-to-whatsapp` → **405** | the Worker entry not receiving API traffic — the form getting HTML instead of a `wa.me` link, with no error anywhere |
+   | every URL in the built sitemap → **200** | a route dropped in the deploy — the seven URLs the domain already ranked for becoming 404s |
 
 ### Verifying by hand
 

@@ -5,6 +5,12 @@ counts — they drift within a week and then the document lies.
 
 ```
 kairven/
+├── src/
+│   └── worker.ts                   ← Cloudflare Worker entry (the connected deploy
+│                                     target): /api/* → the handler below, and the
+│                                     SPA fallback for the ten document routes.
+│                                     An unknown /api/* path stays a JSON 404 —
+│                                     never the shell.
 ├── server/
 │   └── whatsapp.ts                 ← THE implementation of WhatsApp routing.
 │                                     Runtime-agnostic Request → Response. Pure
@@ -12,7 +18,7 @@ kairven/
 │                                     imports this file. Change routing here.
 ├── functions/
 │   └── api/
-│       └── route-to-whatsapp.ts    ← Cloudflare Pages adapter (PRODUCTION).
+│       └── route-to-whatsapp.ts    ← Cloudflare Pages adapter (src/worker.ts is the live entry).
 │                                     Pages only compiles ./functions at the
 │                                     deploy root. Do not move this to api/.
 ├── api/
@@ -94,14 +100,15 @@ kairven/
 │   └── content.test.ts             ← contact identity, leak score, no invented claims
 ├── .github/workflows/
 │   ├── ci.yml                      ← typecheck · lint · test · build · smoke
-│   └── deploy.yml                  ← Cloudflare Pages; fails on a skipped deploy,
+│   └── deploy.yml                  ← Cloudflare deploy; fails on a skipped deploy,
 │                                     then verifies production against the commit
 ├── index.html                      ← meta, OG, font preload, noscript, schema slot
 ├── vite.config.ts                  ← alias, plugins, manualChunks
 ├── vitest.config.ts                ← node environment, tests/**
 ├── eslint.config.js                ← flat config: TS + react-hooks + jsx-a11y
 ├── tsconfig.json                   ← strict; includes src, server, functions, api, tests
-├── wrangler.toml                   ← Pages project config
+├── wrangler.toml                   ← Worker config (main + [assets] ./dist)
+├── wrangler.pages.toml             ← Pages-only config, used by `npm run deploy:pages`
 ├── .env.example                    ← every server-side variable, documented
 └── package.json
 ```

@@ -1,9 +1,30 @@
 name = "kairven"
-pages_build_output_dir = "dist"
+main = "src/worker.ts"
 compatibility_date = "2024-11-01"
 
-# The WhatsApp number is a SECRET, never a [vars] entry and never in the bundle:
-#   npx wrangler pages secret put KAIRVEN_WHATSAPP_NUMBER --project-name kairven
+# The service this repository is connected to is a Worker with static assets
+# (`Workers Builds: kairven`), not a Pages project. A Worker deploy needs `main`
+# and an assets directory; the Pages-only `pages_build_output_dir` field is what
+# made the connected build fail with "Missing entry-point to Worker script or to
+# assets directory" even though `dist/` was built correctly.
+#
+# `not_found_handling = "none"` is deliberate: src/worker.ts implements the SPA
+# fallback itself, so an unknown /api/* path can never be answered with HTML.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "none"
+# API traffic must reach the Worker before any static/redirect handling, so a
+# GET on the endpoint answers 405 and a POST always reaches the handler. Without
+# this, the `/*  /index.html  200` rule in public/_redirects could answer an API
+# request with HTML — the exact silent lead-loss bug this file exists to prevent.
+run_worker_first = ["/api/*"]
+
+# Secrets — never [vars], never in the bundle:
+#   npx wrangler secret put KAIRVEN_WHATSAPP_NUMBER
 # Optional, for sending via the Meta Cloud API instead of a wa.me deep link:
-#   npx wrangler pages secret put KAIRVEN_WA_TOKEN      --project-name kairven
-#   npx wrangler pages secret put KAIRVEN_WA_PHONE_ID   --project-name kairven
+#   npx wrangler secret put KAIRVEN_WA_TOKEN
+#   npx wrangler secret put KAIRVEN_WA_PHONE_ID
+#
+# Build-time variable for the release gate (Workers Builds → Settings → Variables):
+#   PRODUCTION_URL=https://kairvenhq.com

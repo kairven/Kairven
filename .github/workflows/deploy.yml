@@ -2,11 +2,11 @@ name: Deploy to Cloudflare Pages
 
 # Deploys production from `main` only. Feature branches are covered by CI.
 #
-# The deploy step runs `wrangler pages deploy dist` from the REPOSITORY ROOT on
-# purpose: Wrangler resolves Pages Functions from ./functions relative to the
-# working directory. Deploying with a different CWD (or relying on api/) uploads
-# static assets with no Functions, and /api/route-to-whatsapp then falls through
-# _redirects to index.html — the lead form breaks with no error anywhere.
+# The deploy target is a Worker with static assets (`Workers Builds: kairven`),
+# not a Pages project: `wrangler deploy` reads wrangler.toml, which names
+# src/worker.ts as the entry, ./dist as the asset directory and the ASSETS
+# binding the entry serves documents from. Deploy from the REPOSITORY ROOT —
+# anywhere else and neither the entry nor the assets are found.
 #
 # There are two ways this site can reach the internet, and the job must never
 # fight itself over which one wins:
@@ -47,10 +47,9 @@ env:
   # The domain the site actually runs on. Override with a repository variable
   # when deploying to a preview host.
   PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://kairvenhq.com' }}
-  # Pages project that owns the custom domain. If kairvenhq.com is attached to a
-  # different project, set CLOUDFLARE_PAGES_PROJECT as a repository variable —
-  # deploying to the wrong project "succeeds" and leaves the domain untouched.
-  PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'kairven' }}
+  # The Worker that owns the custom domain is named in wrangler.toml. If
+  # kairvenhq.com is attached to a different service, that is the line to change:
+  # deploying the wrong name "succeeds" and leaves the domain untouched.
 
 jobs:
   deploy:
@@ -82,8 +81,10 @@ jobs:
       - name: Verify build artefacts
         run: |
           set -euo pipefail
-          test -f functions/api/route-to-whatsapp.ts
+          test -f src/worker.ts
           test -f dist/index.html
+          # The Worker entry must import the shared handler, not reimplement it.
+          grep -q "server/whatsapp" src/worker.ts
           # The HTML token plugin must have run: an unreplaced token or a missing
           # stamp here means the document shipped without its contact details.
           if grep -q '{{[A-Z0-9_]*}}' dist/index.html; then
@@ -138,8 +139,8 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Run from the repo root so Wrangler finds ./functions.
-          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }}
+          # Reads wrangler.toml: entry src/worker.ts, assets ./dist, binding ASSETS.
+          command: deploy
 
       # Fails the job when the upload did not take, the Functions directory was
       # dropped, or the edge is still serving the previous release.

@@ -46,7 +46,7 @@ PR #5 fixes that: the repo now targets `kairvenhq.com` and renders all ten URLs.
 | | |
 | --- | --- |
 | Branch in progress | `arena/cfd35c57-kairven` |
-| Commits | `9b577b1` domain + route parity · `1310ca6` legal notice · `d2b5bd8` this brief · plus the Pages deploy path (release contract gate) |
+| Commits | `9b577b1` domain + route parity · `1310ca6` legal notice · `d2b5bd8` this brief · the Worker entry + release-contract gate |
 | Base | `a819328` (merge of PR #4) |
 | Open PR | **#5** "Ship to kairvenhq.com without losing the seven URLs it ranks for" |
 | CI on #5 | ✅ `49721962211` — 35s |
@@ -72,7 +72,7 @@ Run `npm run verify` for the whole gate. Latest result:
 | --- | --- |
 | `tsc --noEmit` | ✅ clean |
 | `eslint .` | ✅ clean |
-| `vitest run` | ✅ **125 tests / 7 files** |
+| `vitest run` | ✅ **140 tests / 8 files** |
 | `vite build` | ✅ 3.8s |
 | `scripts/smoke.mjs` (jsdom) | ✅ **70 assertions** |
 
@@ -83,7 +83,8 @@ Test breakdown:
 | `tests/whatsapp.test.ts` | 49 | routing, sanitising, origin/CSRF, rate limits, Cloud API, scorecard payload |
 | `tests/content.test.ts` | 22 | contact identity, leak-score maths, no invented claims, route/sitemap parity |
 | `tests/release-contract.test.ts` | 17 | refuses a build that would publish the wrong domain |
-| `tests/live-check.test.mjs` | 14 | every production-verification failure mode |
+| `tests/live-check.test.mjs` | 17 | every production-verification failure mode, incl. route parity |
+| `tests/worker.test.ts` | 12 | the Worker entry: API routing, SPA fallback, JSON 404s |
 | `tests/html.test.ts` | 12 | token contract, no contact literals, build stamp from three environments |
 | `tests/schema.test.ts` | 8 | JSON-LD generation, script-tag escaping, claims gate |
 | `tests/ui.test.ts` | 3 | component rendering |
@@ -132,7 +133,7 @@ Read this before repeating any of it. Ordered by cost.
 | 16 | Asserted a contiguous `wa.me/<number>` in the bundle; the link is built at runtime | Wrong assumption | Assert digits and `wa.me/` separately |
 | 17 | `node_modules` is wiped between sessions | Sandbox snapshot excludes it | `npm ci` first (~9s), every session |
 | 18 | `class-variance-authority` installed, zero imports | Dependency drift | Removed |
-| 19 | **Cloudflare Pages build failed at the deploy step**: `✘ [ERROR] Missing entry-point to Worker script or to assets directory` | The project's *Deploy command* was `npx wrangler deploy` — the Workers command. It ignores `pages_build_output_dir`, so it found nothing to upload | Deploy command is now `npm run deploy` → `assert:release` then `wrangler pages deploy` (reads `wrangler.toml`) |
+| 19 | **The connected Cloudflare build failed at the deploy step**: `✘ [ERROR] Missing entry-point to Worker script or to assets directory`, though `npm run build` had succeeded | The service `kairven` is a *Worker* (`Workers Builds: kairven`), but `wrangler.toml` carried only the Pages-only `pages_build_output_dir` field. `wrangler deploy` had no `main` to compile and no assets directory it recognises | `wrangler.toml` now declares `main = "src/worker.ts"` + `[assets] directory = "./dist"`, `binding = "ASSETS"`; `src/worker.ts` routes `/api/*` to the shared handler and owns the SPA fallback. `wrangler deploy --dry-run` reads 28 asset files, 4.03 KiB gzip |
 | 20 | Building on Pages stamped the site with `dev`, so production could never be verified | The HTML plugin only read `KAIRVEN_BUILD_SHA`; Pages sets `CF_PAGES_COMMIT_SHA` | `resolveBuildSha()` reads all three environments, unit-tested |
 | 21 | The verifier judged a rolling deploy on the *previous* release and failed a deploy that was about to succeed | It stopped retrying at the first 200 with any non-`dev` stamp | `isSettled()` retries until the edge serves *this* commit, 4 unit tests |
 
@@ -151,6 +152,8 @@ src/
     Legal.tsx        privacy (5 regimes) + terms
   data/content.ts    THE source: SITE, PRICING, FAQS, VERTICALS, PIPELINE, SCORECARD,
                      WORK_ITEMS, CONSOLE_*, PAGE_ROUTES, SITE_PATHS, CLAIMS_VERIFIED
+src/worker.ts        production entry: /api/* → the handler, plus the SPA fallback
+wrangler.toml        Worker: main + [assets] ./dist, binding ASSETS
 server/whatsapp.ts   one runtime-agnostic handler (Request → Response)
 functions/api/…      Cloudflare Pages adapter (production)
 api/…                Vercel/Netlify adapter (portability)
@@ -187,8 +190,9 @@ respected; no runtime CDN (fonts self-hosted, subset, preloaded); native cursor;
 
 | Path | Needs | Deploy command |
 | --- | --- | --- |
-| Cloudflare Pages **Git integration** (what the build log above was) | no GitHub secrets | `npm run deploy` |
+| **Workers Builds** (the connected path — no GitHub secrets) | `KAIRVEN_WHATSAPP_NUMBER` secret + the domain attached to the Worker | `npx wrangler deploy` (default) or `npm run deploy` |
 | GitHub Actions (`deploy.yml`) | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | built in |
+| Cloudflare Pages, if the domain sits there instead | a Pages project | `npm run deploy:pages` |
 
 If Pages builds from Git, set the repository variable `CLOUDFLARE_GIT_INTEGRATION=true` so the
 Actions job stops uploading and only verifies — otherwise two uploads of the same commit race
@@ -255,7 +259,7 @@ Ranked by revenue per unit of effort. Each is buildable on what exists.
 > Facts: the live domain is **kairvenhq.com** (ten indexed URLs). The repo is React 18 + TS +
 > Vite 5 + Tailwind 4 + Cloudflare Pages Functions. `src/data/content.ts` is the single source
 > for copy, prices and contact details; `index.html` uses `{{TOKENS}}` rendered by
-> `vite.html-plugin.ts`. `npm run verify` = typecheck · lint · 125 tests · build · 70 smoke
+> `vite.html-plugin.ts`. `npm run verify` = typecheck · lint · 140 tests · build · 70 smoke
 > assertions, and must stay green.
 >
 > Current state: PR #5 is open on `arena/cfd35c57-kairven`, CI green, not merged. Nothing is
@@ -274,9 +278,10 @@ Ranked by revenue per unit of effort. Each is buildable on what exists.
 
 ```bash
 npm ci                    # node_modules is wiped between sessions
-npm run verify            # 125 tests · 70 smoke assertions · build
+npm run verify            # 140 tests · 70 smoke assertions · build
 npm run dev               # http://localhost:5173  (needs .env.local: KAIRVEN_WHATSAPP_NUMBER=917398948772)
 npm run check:live -- https://kairvenhq.com $(git rev-parse --short HEAD) dist/index.html
+npx wrangler deploy --dry-run --outdir /tmp/w   # prove the entry compiles, no credentials
 ```
 
 `.env.local` (git-ignored), one line:

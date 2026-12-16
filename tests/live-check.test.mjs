@@ -30,11 +30,11 @@ describe('assessLive', () => {
     expect(result.stamp).toBe('2f649af')
   })
 
-  it('fails when the Pages Function did not upload (GET returns 200 HTML)', () => {
+  it('fails when the API route did not receive the request (GET returns 200 HTML)', () => {
     const result = assessLive({...healthy, endpointStatus: 200})
     expect(result.ok).toBe(false)
     expect(failed(result)).toContain('API route is live (GET must be 405)')
-    expect(result.checks.find((c) => !c.ok)?.detail).toMatch(/Pages Function did not/)
+    expect(result.checks.find((c) => !c.ok)?.detail).toMatch(/Worker entry did not/)
   })
 
   it('fails when the edge still serves the previous build', () => {
@@ -94,6 +94,46 @@ describe('assessLive', () => {
       expect(isSettled({status: 200, html: '<html></html>'})).toBe(false)
       expect(isSettled({status: 404, html: doc('1310ca6')})).toBe(false)
       expect(isSettled({status: 0, html: ''})).toBe(false)
+    })
+  })
+
+  /**
+   * Route parity is the point of the cutover: ten published URLs, not three.
+   * A dropped route served by the SPA fallback still answers 200 with the shell,
+   * which is why the smoke suite renders each page — but a *missing* route (404)
+   * must fail the deploy, and this is where that is caught.
+   */
+  describe('published routes', () => {
+    it('passes when every route answers 200', () => {
+      const result = assessLive({
+        ...healthy,
+        routes: [
+          {path: '/services', status: 200},
+          {path: '/work', status: 200},
+        ],
+      })
+      expect(result.ok).toBe(true)
+      expect(result.checks.find((c) => c.label === 'every published route responds 200')?.detail).toBe('2 routes')
+    })
+
+    it('fails and names the routes that do not', () => {
+      const result = assessLive({
+        ...healthy,
+        routes: [
+          {path: '/services', status: 200},
+          {path: '/pricing', status: 404},
+          {path: '/work', status: 500},
+        ],
+      })
+      expect(result.ok).toBe(false)
+      expect(result.checks.find((c) => c.label === 'every published route responds 200')?.detail).toBe(
+        '/pricing → 404, /work → 500',
+      )
+    })
+
+    it('says nothing when no routes were probed', () => {
+      const result = assessLive({...healthy})
+      expect(result.checks.some((c) => c.label === 'every published route responds 200')).toBe(false)
     })
   })
 

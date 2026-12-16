@@ -63,9 +63,10 @@ export function isSettled({status, html, expectedSha}) {
  * @param {number} input.endpointStatus HTTP status of GET /api/route-to-whatsapp
  * @param {string} [input.expectedSha]  Commit SHA that was deployed
  * @param {string} [input.expectedEmail] Email from the built dist/index.html
+ * @param {{path: string, status: number}[]} [input.routes] Document routes probed live
  * @returns {{ok: boolean, stamp: string, checks: {label: string, ok: boolean, detail: string}[]}}
  */
-export function assessLive({status, html, endpointStatus, expectedSha, expectedEmail}) {
+export function assessLive({status, html, endpointStatus, expectedSha, expectedEmail, routes = []}) {
   const checks = []
   const check = (label, ok, detail) => checks.push({label, ok: Boolean(ok), detail})
 
@@ -94,9 +95,24 @@ export function assessLive({status, html, endpointStatus, expectedSha, expectedE
     endpointStatus === 405,
     endpointStatus === 405
       ? 'GET /api/route-to-whatsapp → 405'
-      : `GET /api/route-to-whatsapp → ${endpointStatus}. 200 means the Pages Function did not ` +
-          'upload and the form now returns HTML instead of a wa.me link.',
+      : `GET /api/route-to-whatsapp → ${endpointStatus}. 200 means the Worker entry did not ` +
+          'receive the request and the form now gets HTML instead of a wa.me link.',
   )
+
+  // Route parity, proven in production. Every URL in the built sitemap must
+  // answer 200 — a deploy that drops a page behind the SPA fallback still
+  // returns 200 with the shell, so the sitemap is checked against itself here
+  // and the per-page content is asserted in the smoke suite.
+  if (routes.length) {
+    const broken = routes.filter((route) => route.status !== 200)
+    check(
+      'every published route responds 200',
+      broken.length === 0,
+      broken.length === 0
+        ? `${routes.length} routes`
+        : broken.map((route) => `${route.path} → ${route.status}`).join(', '),
+    )
+  }
 
   if (expectedEmail) {
     check(

@@ -1,0 +1,15 @@
+name = "kairven"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "dist"
+
+# Pages-only configuration.
+#
+# The connected Cloudflare service is a Worker (`Workers Builds: kairven`), so
+# the primary config is ./wrangler.toml. This file exists so the *same* build can
+# be published to a Pages project if the custom domain turns out to sit on one:
+#
+#   npm run deploy:pages
+#
+# Two config files rather than one with both keys: `wrangler deploy` refuses a
+# config that carries `pages_build_output_dir`, and `wrangler pages deploy`
+# refuses one that carries `main`. The build gate runs before either.

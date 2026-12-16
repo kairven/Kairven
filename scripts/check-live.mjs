@@ -13,7 +13,8 @@
  * Exits 0 only when every check passes. CI runs this straight after deploying,
  * so a deploy that silently did nothing turns the job red within a minute.
  */
-import {readFileSync} from 'node:fs'
+import {readFileSync, existsSync} from 'node:fs'
+import {dirname, join} from 'node:path'
 import {assessLive, isSettled, readContactEmail} from './live-assessment.mjs'
 
 const baseUrl = (process.argv[2] || process.env.PRODUCTION_URL || 'https://kairvenhq.com').replace(
@@ -77,12 +78,48 @@ try {
   console.error(`check-live: endpoint unreachable — ${error instanceof Error ? error.message : error}`)
 }
 
+/**
+ * The URLs the build claims to publish, probed for real. Read from the built
+ * sitemap so the verifier cannot drift from what was shipped: add a page to
+ * SITE_PATHS and it is checked here without touching this file.
+ */
+async function probeRoutes() {
+  if (!builtHtmlPath) return []
+  const sitemapPath = join(dirname(builtHtmlPath), 'sitemap.xml')
+  if (!existsSync(sitemapPath)) return []
+  const xml = readFileSync(sitemapPath, 'utf8')
+  const paths = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => {
+    try {
+      return new URL(m[1].trim()).pathname
+    } catch {
+      return ''
+    }
+  })
+  const unique = [...new Set(paths.filter((path) => path && path !== '/'))]
+  const results = []
+  for (const path of unique) {
+    try {
+      const res = await fetch(`${baseUrl}${path}`, {
+        headers: {'cache-control': 'no-cache', 'user-agent': 'kairven-check-live'},
+        redirect: 'follow',
+      })
+      results.push({path, status: res.status})
+    } catch {
+      results.push({path, status: 0})
+    }
+  }
+  return results
+}
+
+const routes = await probeRoutes()
+
 const result = assessLive({
   status: home.status,
   html: home.html,
   endpointStatus,
   expectedSha,
   expectedEmail,
+  routes,
 })
 
 const width = Math.max(...result.checks.map((c) => c.label.length))

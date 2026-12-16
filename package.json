@@ -20,7 +20,8 @@
     "smoke": "node scripts/smoke.mjs",
     "check:live": "node scripts/check-live.mjs",
     "assert:release": "node scripts/assert-release.mjs",
-    "deploy": "npm run assert:release && wrangler pages deploy",
+    "deploy": "npm run assert:release && wrangler deploy",
+    "deploy:pages": "npm run assert:release && wrangler pages deploy dist --config wrangler.pages.toml",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run assert:release && npm run smoke:bundle && npm run smoke",
     "og:image": "node scripts/generate-og.mjs"
   },
