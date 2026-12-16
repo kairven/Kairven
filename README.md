@@ -213,7 +213,7 @@ including preflight DNS checks and rollback, is in
 [`docs/domain-cutover.md`](docs/domain-cutover.md).
 
 ```bash
-npm run deploy        # assert the release contract, then wrangler deploy
+npm run deploy        # builds, asserts the release contract, then wrangler deploy
 ```
 
 That is the whole command, and it is also what the connected Cloudflare build

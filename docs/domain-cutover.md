@@ -154,7 +154,7 @@ not_found_handling = "none"     # the Worker decides, so /api/* can never get HT
 | Setting | Value | Why |
 | --- | --- | --- |
 | Build command | `npm run build` | typecheck + build; the test suite is gated by CI |
-| Deploy command | `npx wrangler deploy` (default) | reads `wrangler.toml`; `npm run deploy` adds the release gate if you prefer |
+| Deploy command | `npm run deploy` | builds, asserts the release contract, then `wrangler deploy` (reads `wrangler.toml`) |
 | Root directory | `/` | the entry and `./dist` are resolved from the repo root |
 | Variable (build) | `PRODUCTION_URL=https://kairvenhq.com` | turns on the "right domain?" gate |
 | Secret (runtime) | `KAIRVEN_WHATSAPP_NUMBER=917398948772` | without it the form returns 503 |
