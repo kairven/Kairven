@@ -176,10 +176,19 @@ describe('the public domain', () => {
     expect(rules, 'only the catch-all may remain').toEqual(['/*  /index.html  200'])
   })
 
-  it('answers an unknown document path from the middleware', () => {
+  it('the middleware synthesises no HTML', () => {
+    // Inverted on purpose. This test used to assert that the middleware contained
+    // `wantsDocument` and `isApiPath` — the machinery that answered an unknown path
+    // with the homepage. Once every route had its own document, that machinery was
+    // serving 118 KB of duplicate copy under any invented URL, so it was deleted.
+    //
+    // Asserting its absence is the only thing that can see a fallback being
+    // reintroduced: a unit test of the middleware can be edited in the same commit
+    // that adds one, this cannot be missed while `npm run verify` is green.
     const middleware = readFileSync('functions/_middleware.ts', 'utf8')
     expect(middleware).toContain('context.next()')
-    expect(middleware).toMatch(/wantsDocument/)
-    expect(middleware).toMatch(/isApiPath/)
+    expect(middleware).not.toMatch(/env\.ASSETS/)
+    expect(middleware).not.toMatch(/wantsDocument/)
+    expect(middleware).not.toMatch(/isApiPath/)
   })
 })

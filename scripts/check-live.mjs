@@ -12,6 +12,24 @@
  *
  * Exits 0 only when every check passes. CI runs this straight after deploying,
  * so a deploy that silently did nothing turns the job red within a minute.
+ *
+ * TWO SETTINGS THIS FILE IS THE ONLY WITNESS TO
+ *
+ * Both live outside the repository, both fail silently, and both are observed by
+ * the same request — a GET of a path that cannot exist, expecting 404.
+ *
+ *   1. The `www` Dynamic Redirect Rule (zone-level). Once `functions/_middleware.ts`
+ *      is deleted, nothing in this repo makes `www` redirect. If the rule is ever
+ *      disabled, edited, or lost in a zone migration, `www.kairvenhq.com/services`
+ *      serves a 200 duplicate and every other check stays green. Needs a request to
+ *      the `www` host with `redirect: 'manual'` — with `follow`, a 200 from `www` and
+ *      a 200 from apex are indistinguishable, which is exactly the regression.
+ *   2. `not_found_handling` on the Pages project — currently unset, which is what
+ *      makes an unknown path a real 404. Set it to Single Page App mode and
+ *      `/zzz-path-probe-991` returns `200 index.html` again with no code change at
+ *      all.
+ *
+ * Neither is covered by `npm run verify`, which is offline and cannot see them.
  */
 import {readFileSync, existsSync} from 'node:fs'
 import {dirname, join} from 'node:path'

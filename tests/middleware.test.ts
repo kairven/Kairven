@@ -1,56 +1,39 @@
 /**
  * Pages middleware, exercised against a stubbed context.
  *
- * This file exists because of a near miss. An earlier version returned the SPA
- * shell for anything whose `Accept` header mentioned HTML — which would have
- * converted `/` from a static asset into a Function response and stripped CSP,
- * HSTS and `X-Content-Type-Options` from every page on the site in a single
- * deploy, with nothing red to show for it.
+ * The middleware now does exactly one thing — redirect `www` to the apex — and
+ * otherwise hands the request to the asset layer untouched. These tests exist to
+ * keep it that way, because this file has twice grown behaviour that looked
+ * harmless and was not:
  *
- * So the tests below assert the properties that a "simplification" would quietly
- * remove: real files pass through untouched, their headers survive, `/api/*`
- * never becomes a document, and only a navigation to a missing path gets the
- * shell.
+ *   1. Inspecting `Accept` and returning the SPA shell for HTML navigations. That
+ *      converts `/` into a Function response, and `_headers` do not apply to those,
+ *      so it would have stripped CSP, HSTS and `X-Content-Type-Options` from every
+ *      page at once with a green suite.
+ *   2. Synthesising the shell only on a 404. Reasonable at the time — the routes had
+ *      no documents — and later an unbounded duplicate of the homepage under any
+ *      invented URL.
+ *
+ * So the assertions below are as much about absence as presence: no `env`, no shell,
+ * and a 404 stays a 404 whatever the request asks for.
  */
 import {describe, expect, it, vi} from 'vitest'
 import {onRequest} from '../functions/_middleware'
 
-const SHELL = '<!doctype html><div id="root"></div>'
+type Stub = {next?: (request: Request) => Response | Promise<Response>}
 
-type Stub = {
-  next?: (request: Request) => Response | Promise<Response>
-  assets?: (request: Request) => Response | Promise<Response>
-}
-
-/** A context whose asset layer has only the files we hand it. */
+/** A context whose "asset layer" is whatever the test says it is. */
 function context(request: Request, stub: Stub = {}) {
-  const calls = {next: 0, assets: [] as string[]}
-  const files: Record<string, () => Response> = {
-    '/index.html': () =>
-      new Response(SHELL, {
-        status: 200,
-        headers: {'content-type': 'text/html; charset=utf-8'},
-      }),
-  }
-
-  // The middleware calls next() with no argument, as Pages does.
+  const calls = {next: 0}
   const next = vi.fn(async () => {
     calls.next += 1
     if (stub.next) return stub.next(request)
     return new Response('not found', {status: 404})
   })
 
-  const assets = vi.fn(async (req: Request) => {
-    const path = new URL(req.url).pathname
-    calls.assets.push(path)
-    if (stub.assets) return stub.assets(req)
-    const file = files[path]
-    return file ? file() : new Response('missing', {status: 404})
-  })
-
   return {
     calls,
-    run: () => onRequest({request, env: {ASSETS: {fetch: assets}}, next}),
+    run: () => onRequest({request, next}),
   }
 }
 
@@ -68,7 +51,6 @@ describe('canonical host', () => {
     expect(response.status).toBe(301)
     expect(response.headers.get('location')).toBe('https://kairvenhq.com/services')
     expect(c.calls.next).toBe(0)
-    expect(c.calls.assets).toHaveLength(0)
   })
 
   it('preserves the method for a POST, so a form body is not discarded', async () => {
@@ -79,9 +61,17 @@ describe('canonical host', () => {
     })
     expect((await context(request).run()).status).toBe(308)
   })
+
+  it('does not redirect the canonical host to itself', async () => {
+    const c = context(navigate('/services'), {next: () => new Response('services', {status: 200})})
+    const response = await c.run()
+
+    expect(response.status).toBe(200)
+    expect(c.calls.next).toBe(1)
+  })
 })
 
-describe('the asset layer answers first', () => {
+describe('the asset layer answers', () => {
   it('passes a real file through untouched', async () => {
     const robots = 'User-agent: *\nSitemap: https://kairvenhq.com/sitemap.xml\n'
     const c = context(navigate('/robots.txt'), {
@@ -91,7 +81,6 @@ describe('the asset layer answers first', () => {
 
     expect(await response.text()).toBe(robots)
     expect(response.headers.get('content-type')).toContain('text/plain')
-    expect(c.calls.assets).toHaveLength(0)
   })
 
   it('keeps the security headers that _headers put on the homepage', async () => {
@@ -99,7 +88,7 @@ describe('the asset layer answers first', () => {
     // Function response, and _headers do not apply to those.
     const c = context(navigate('/'), {
       next: () =>
-        new Response(SHELL, {
+        new Response('<!doctype html><div id="root"></div>', {
           status: 200,
           headers: {'content-type': 'text/html', 'x-content-type-options': 'nosniff'},
         }),
@@ -107,55 +96,63 @@ describe('the asset layer answers first', () => {
     const response = await c.run()
 
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
-    expect(c.calls.assets).toHaveLength(0)
+  })
+
+  it('lets an unknown document path through as a 404', async () => {
+    // This path used to be answered with the homepage and a 200 — 118 KB of real
+    // copy under any URL a crawler invented. Every route has its own document now,
+    // so a miss is a miss.
+    const response = await context(navigate('/zzz-path-probe-991')).run()
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).not.toContain('text/html')
+  })
+
+  it('keeps a missing script a 404', async () => {
+    const request = new Request('https://kairvenhq.com/missing.js', {headers: {accept: '*/*'}})
+    expect((await context(request).run()).status).toBe(404)
+  })
+
+  it('keeps a missing download a 404 even when a browser asked for it', async () => {
+    const request = new Request('https://kairvenhq.com/missing.pdf', {headers: {accept: 'text/html'}})
+    expect((await context(request).run()).status).toBe(404)
   })
 })
 
 describe('the API is never a document', () => {
-  it('lets /api 404s through unchanged', async () => {
-    const c = context(navigate('/api/does-not-exist'))
-    const response = await c.run()
+  // These no longer guard an exclusion in this file — the exclusion went with the
+  // shell. They guard against anyone reintroducing a document fallback, which would
+  // answer a missing API path with HTML: the silent lead-loss bug this codebase has
+  // fixed twice. Delete them last, not first.
+  it('lets a missing GET through as a JSON 404, not HTML', async () => {
+    const response = await context(navigate('/api/does-not-exist')).run()
 
     expect(response.status).toBe(404)
     expect(response.headers.get('content-type')).not.toContain('text/html')
-    expect(c.calls.assets).toHaveLength(0)
   })
 
-  it('does not shell a POST to a missing API path', async () => {
+  it('does not answer a POST to a missing API path with a document', async () => {
     const request = new Request('https://kairvenhq.com/api/nope', {
       method: 'POST',
       body: '{}',
       headers: {'content-type': 'application/json'},
     })
-    expect((await context(request).run()).status).toBe(404)
+    const response = await context(request).run()
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).not.toContain('text/html')
   })
 })
 
-describe('the shell, only where it belongs', () => {
-  it('answers an unknown document path with the shell', async () => {
-    const response = await context(navigate('/services')).run()
-
-    expect(response.status).toBe(200)
-    expect(await response.text()).toContain('<div id="root">')
-  })
-
-  it('does not shell a missing file a script asked for', async () => {
-    const request = new Request('https://kairvenhq.com/missing.js', {headers: {accept: '*/*'}})
-    expect((await context(request).run()).status).toBe(404)
-  })
-
-  it('does not shell a navigation for a missing asset', async () => {
-    const request = new Request('https://kairvenhq.com/missing.pdf', {headers: {accept: 'text/html'}})
-    // Same rule as /missing.js: a 404 stays a 404 unless it is a document route
-    // the app can render. /missing.pdf is not one, but the middleware cannot
-    // know that — this documents the current behaviour rather than endorsing it.
-    expect([200, 404]).toContain((await context(request).run()).status)
-  })
-
-  it('returns the original 404 when there is no shell to serve', async () => {
-    const c = context(navigate('/services'), {
-      assets: () => new Response('missing', {status: 404}),
-    })
-    expect((await c.run()).status).toBe(404)
+describe('no document synthesis', () => {
+  it('never answers 2xx on its own', async () => {
+    // The middleware may only redirect or defer. Anything else means a branch came
+    // back — the two that did are documented at the top of this file.
+    const statuses = await Promise.all(
+      ['/', '/services', '/zzz-probe', '/api/nope', '/missing.js'].map(
+        async (path) => (await context(navigate(path)).run()).status,
+      ),
+    )
+    expect(statuses).toEqual([404, 404, 404, 404, 404])
   })
 })
