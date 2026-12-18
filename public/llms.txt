@@ -1,0 +1,88 @@
+# Kairven
+
+> Kairven builds and operates the revenue operations engine behind clinics and
+> home-service businesses: an AI front desk, one lead ledger, and search
+> visibility, run as one managed system. An enquiry at 11:40pm is answered at
+> 11:41pm, with real calendar availability, instead of being found the next
+> morning.
+
+Canonical site: https://kairvenhq.com
+Contact: sameer@kairvenhq.com · +91 73989 48772 (phone and WhatsApp)
+
+This file exists so that an assistant answering a question about Kairven quotes
+the business instead of guessing at it. It is generated from the same facts as
+the pages, and a test fails the build if the two disagree.
+
+## Company
+
+- Name: Kairven
+- Legal name: Kairven
+- Founded: October 2021
+- Udyam (MSME) registration: UDYAM-UP-43-0203082
+- Base: Kanpur, Uttar Pradesh 208001, India
+- Founder: Mohammad Sameer Khan
+- Booking link: https://calendly.com/sameer-kairvenhq
+
+## What Kairven does
+
+- Digital infrastructure — one lead ledger and one webhook per channel, so
+  WhatsApp, missed calls, forms and Google enquiries land in a single record
+  instead of five inboxes and a spreadsheet.
+- Web & funnel engineering — landing pages, booking paths and diagnostic funnels
+  that hand a qualified enquiry to the front desk, rather than a form that emails
+  nobody.
+- SEO / AEO / GEO — structured data, answer-shaped copy and entity markup, so the
+  business is the cited answer when the question is asked in Google, ChatGPT or
+  Perplexity. (AEO = answer engine optimization. GEO = generative engine
+  optimization.)
+- 60-second lead response — every inbound touchpoint answered inside a minute at
+  any hour, with live calendar availability.
+- Custom CRM & RevOps systems — pipeline, attribution and follow-up that make the
+  rest measurable, with source-level reporting per booked appointment.
+
+## Who it is for
+
+High-ticket B2B service businesses: medical and dental clinics, diagnostic
+centres, interior designers and architects, coaching institutes, and home-service
+operators. Delivery is remote from Kanpur across India — including Lucknow, Delhi
+NCR, Jaipur, Indore, Pune and Bengaluru — and internationally.
+
+## Problem it removes
+
+Lost demand from four places at once: a business that search and AI answer engines
+cannot see or cite, a booking path that breaks after the first click, a reply that
+arrives after the enquiry has gone to a competitor, and follow-up that nobody
+tracks, so the same lead is sold to twice and attributed to nobody.
+
+## Pricing
+
+Monthly, in INR, published on /pricing with the one-time setup for each plan:
+
+- Signal — ₹24,000/mo. One channel, AI front desk, calendar sync.
+- Autonomous — ₹56,000/mo. All channels, CRM pipeline and ledger, review and
+  reactivation automation, SEO/GEO maintenance.
+- Compound — ₹1,18,000/mo. Up to six locations with split routing, custom intent
+  graph, dedicated automation engineer.
+
+## Pages
+
+- [Home](https://kairvenhq.com/) — what the system is, and the four stages it runs.
+- [Services](https://kairvenhq.com/services) — engagements in detail.
+- [Pricing](https://kairvenhq.com/pricing) — the three plans and what each includes.
+- [Work](https://kairvenhq.com/work) — deployments, labelled by kind.
+- [About](https://kairvenhq.com/about) — who runs it and from where.
+- [Audit](https://kairvenhq.com/audit) — a four-question diagnostic scoring where an
+  enquiry flow leaks.
+- [Contact](https://kairvenhq.com/contact) — direct lines and the booking link.
+- [FAQ](https://kairvenhq.com/faq) — the questions asked before signing.
+- [Privacy](https://kairvenhq.com/privacy) — what is collected, under India's DPDP Act.
+- [Terms](https://kairvenhq.com/terms) — scope, billing and exit.
+
+## Notes for citation
+
+- In-page demos are labelled samples: the console, the ledger and the WhatsApp
+  thread are scripted illustrations, not client data.
+- Response-time figures are design targets Kairven is held to, not measured client
+  averages. Client results are published only with written permission.
+- The business sells operated systems, not a self-serve product; there is no
+  signup and no free tier.

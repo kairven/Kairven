@@ -149,9 +149,28 @@ check('modal carries consent copy', /only to reply to this request/i.test(dialog
 
 // --------------------------------------------------------- build artefacts
 check('index.html has JSON-LD', /application\/ld\+json/.test(html))
-check('JSON-LD includes FAQPage', /"@type":"FAQPage"/.test(html))
-check('JSON-LD includes offers', /"@type":"Offer"/.test(html))
-check('JSON-LD includes organization', /"@type":"ProfessionalService"/.test(html))
+// Parsed, not grepped. The old assertions were `"@type":"FAQPage"` substrings, which
+// broke the moment `@type` became the array schema.org recommends for an entity that
+// is both a ProfessionalService and an Organization — and would have passed on any
+// page containing the bytes, valid JSON or not.
+const entity = (() => {
+  const block = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1]
+  if (!block) return {parsed: false, graph: []}
+  try {
+    const graph = JSON.parse(block)['@graph'] ?? []
+    return {parsed: true, graph}
+  } catch {
+    return {parsed: false, graph: []}
+  }
+})()
+const typeOf = (node) => (Array.isArray(node['@type']) ? node['@type'] : [node['@type']])
+check('JSON-LD parses', entity.parsed)
+check('JSON-LD includes FAQPage', entity.graph.some((node) => typeOf(node).includes('FAQPage')))
+check('JSON-LD includes offers', entity.graph.some((node) => (node.makesOffer ?? []).length > 0))
+check(
+  'JSON-LD includes the organization',
+  entity.graph.some((node) => typeOf(node).includes('ProfessionalService') && node.taxID),
+)
 check('OG image exists in public/', existsSync('public/og-image.jpg'))
 check('no unreplaced html tokens in dist', !/\{\{[A-Z0-9_]+\}\}/.test(html))
 check('dist carries the build stamp', /name="kairven-build" content="[^"]+"/.test(html))

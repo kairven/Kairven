@@ -1,7 +1,41 @@
-User-agent: *
-Allow: /
+# Kairven — kairvenhq.com
 
-# Blocks nothing — there is no admin area, no search results page and no
-# user-generated content on this site.
+# Everything on this site is public: ten documents, no admin area, no search
+# results page, no user-generated content. The only path worth keeping out of a
+# crawl is /api/, which answers JSON to a POST and has nothing to index.
+#
+# A crawler that matches one of the named groups below ignores the `*` group
+# entirely — that is why /api/ is repeated inside each one. Listing a crawler
+# grants it nothing the `*` group does not already allow: robots.txt can withhold
+# access, never grant it. The groups are on the record so that a future Disallow
+# for one engine does not have to touch the others.
+
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+
+# Generic scrapers: the site is readable, the endpoint is not crawlable.
+User-agent: *
+Disallow: /api/
 
 Sitemap: https://kairvenhq.com/sitemap.xml

@@ -80,37 +80,50 @@ export function nameOf(doc) {
 /**
  * The structured data for a non-home document.
  *
- * Deliberately minimal. `WebPage` with `isPartOf` pointing at the organisation
- * node on the homepage is enough for an engine to know this is a page of a
- * business on this site, and a two-item breadcrumb says where it sits. Anything
- * richer here (FAQPage on a page with no FAQ, Offer on /privacy) is the kind of
- * markup Google treats as spam.
+ * `WebPage` says which page this is and where it sits; the breadcrumb says how a
+ * reader arrived. The organisation node is passed in rather than re-written here,
+ * because the previous version referenced `${siteUrl}/#organization` without ever
+ * publishing it: nine of ten documents carried a dangling `@id`, so a crawler that
+ * landed on /services directly had a page and no entity to attach it to.
+ *
+ * What is still withheld per page: FAQ markup on pages with no FAQ, and Offer
+ * prices on pages that do not sell the plan. Both are statements about the page
+ * that would be false on it.
+ *
+ * @param {{path: string, title: string, description: string}} doc
+ * @param {string} siteUrl
+ * @param {Record<string, unknown>} [organization] Shared entity node
+ * @returns {Record<string, unknown>}
  */
-export function schemaFor(doc, siteUrl) {
+export function schemaFor(doc, siteUrl, organization) {
   const base = String(siteUrl).replace(/\/+$/, '')
   const url = canonicalFor(siteUrl, doc.path)
 
+  const graph = []
+  if (organization) graph.push(organization)
+  graph.push(
+    {
+      '@type': 'WebPage',
+      '@id': `${url}#webpage`,
+      url,
+      name: doc.title,
+      description: doc.description,
+      inLanguage: 'en-IN',
+      isPartOf: {'@id': `${base}/#organization`},
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${url}#breadcrumb`,
+      itemListElement: [
+        {'@type': 'ListItem', position: 1, name: 'Home', item: `${base}/`},
+        {'@type': 'ListItem', position: 2, name: nameOf(doc), item: url},
+      ],
+    },
+  )
+
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'WebPage',
-        '@id': `${url}#webpage`,
-        url,
-        name: doc.title,
-        description: doc.description,
-        inLanguage: 'en-IN',
-        isPartOf: {'@id': `${base}/#organization`},
-      },
-      {
-        '@type': 'BreadcrumbList',
-        '@id': `${url}#breadcrumb`,
-        itemListElement: [
-          {'@type': 'ListItem', position: 1, name: 'Home', item: `${base}/`},
-          {'@type': 'ListItem', position: 2, name: nameOf(doc), item: url},
-        ],
-      },
-    ],
+    '@graph': graph,
   }
 }
 
@@ -122,9 +135,10 @@ export function schemaFor(doc, siteUrl) {
  * @param {{path: string, title: string, description: string}} input.doc
  * @param {string} input.body    Prerendered `#root` markup for this route
  * @param {string} input.siteUrl `SITE.url`
+ * @param {object} [input.organization] Entity node shared with the homepage
  * @returns {string}
  */
-export function composeDocument({base, doc, body, siteUrl}) {
+export function composeDocument({base, doc, body, siteUrl, organization}) {
   const url = canonicalFor(siteUrl, doc.path)
   let html = base
 
@@ -146,10 +160,12 @@ export function composeDocument({base, doc, body, siteUrl}) {
   html = replaceOnce(html, /<noscript>[\s\S]*?<\/noscript>\n?/, '', '<noscript> fallback')
 
   if (doc.path !== '/') {
-    // Home keeps the generated organisation / FAQ / offer graph. Every other
-    // page replaces it: an Offer for a plan the page does not sell, on a page
-    // that never mentions the plan, is a statement about the page that is false.
-    const schema = JSON.stringify(schemaFor(doc, siteUrl)).replace(/</g, '\\u003c')
+    // Home keeps the generated organisation / FAQ / offer graph. Every other page
+    // replaces it with its own WebPage + breadcrumb, plus the *identity* half of
+    // the organisation node — name, address, phone, catalogue — which is true on
+    // every route. The prices stay on the homepage: an Offer for a plan the page
+    // does not sell is a statement about the page that is false.
+    const schema = JSON.stringify(schemaFor(doc, siteUrl, organization)).replace(/</g, '\\u003c')
     html = replaceOnce(
       html,
       /<script type="application\/ld\+json">[\s\S]*?<\/script>/,

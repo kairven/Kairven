@@ -106,6 +106,20 @@ curl -s -o /dev/null -w '%{http_code}\n' https://kairvenhq.com/zzz-no-such-page-
 Right now it returns `200`. That single number is the phase-1 gate; a code review that says
 "catch-all removed" is not evidence.
 
+**Measured, 16 Dec 2026 — three of the four substrates are now eliminated by removal, not argument.**
+
+| Change | Commit | `/zzz-path-probe-991` after |
+| --- | --- | --- |
+| middleware shell-synthesis branch deleted | `cd13234` | `200` + homepage (preview) |
+| `_redirects` catch-all deleted | `e7e00e4` | `200` + homepage (preview) |
+| both merged and deployed to production | `daeb6d7` | `200` + homepage, on a path **never requested before** |
+
+The third row is the one that matters: a URL that has never been in any cache still returns the
+homepage, so the cause is neither the edge cache nor any file in this repository. It is
+**Pages → the `kairven` project → Settings → Build and deployment → Not found handling**, set to
+`Single Page App`. Switch it to `None` and the probe returns `404` with no deploy at all — which is
+also why no commit can claim to have fixed it.
+
 
 ---
 

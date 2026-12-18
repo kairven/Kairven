@@ -11,8 +11,12 @@ import {describe, expect, it} from 'vitest'
 import {DOCUMENTS, PAGE_META} from '../src/data/pages'
 import {PAGE_ROUTES, SITE_PATHS} from '../src/data/content'
 import {canonicalFor, composeDocument, schemaFor, verifyDocument} from '../scripts/prerender-document.mjs'
+import {organizationNode} from '../src/data/schema'
 
 const SITE = 'https://kairvenhq.com'
+
+/** The same entity node the prerenderer passes in — one builder, no fixture copy. */
+const ORGANIZATION = organizationNode()
 
 /** A miniature of the built document — every element the composer rewrites. */
 const BASE = `<!doctype html><html lang="en"><head>
@@ -163,22 +167,44 @@ describe('verifyDocument', () => {
 })
 
 describe('schemaFor', () => {
-  it('points the page at the organisation node on the homepage', () => {
-    const schema = schemaFor(services, SITE) as {
+  it('publishes the organisation node it points the page at', () => {
+    // The old shape referenced `#organization` without ever defining it, so nine of
+    // ten documents carried a dangling @id. Both are asserted here because the bug
+    // was a reference that looked correct in isolation.
+    const schema = schemaFor(services, SITE, ORGANIZATION) as {'@graph': Record<string, unknown>[]}
+    const ids = schema['@graph'].map((node) => node['@id'])
+    expect(ids).toContain('https://kairvenhq.com/#organization')
+
+    const page = schema['@graph'].find((node) => node['@type'] === 'WebPage') as {
+      isPartOf: {'@id': string}
+      url: string
+    }
+    expect(page.url).toBe('https://kairvenhq.com/services')
+    expect(ids).toContain(page.isPartOf['@id'])
+  })
+
+  it('keeps plan prices off a page that does not sell them', () => {
+    const schema = schemaFor(DOCUMENTS.find((doc) => doc.path === '/privacy')!, SITE, ORGANIZATION) as {
       '@graph': Record<string, unknown>[]
     }
-    const page = schema['@graph'][0] as {'@type': string; isPartOf: {'@id': string}; url: string}
-    expect(page['@type']).toBe('WebPage')
-    expect(page.url).toBe('https://kairvenhq.com/services')
-    expect(page.isPartOf['@id']).toBe('https://kairvenhq.com/#organization')
+    const serialised = JSON.stringify(schema)
+    expect(serialised).not.toContain('makesOffer')
+    expect(serialised).not.toContain('FAQPage')
   })
 
   it('names the breadcrumb from the title, not a second copy of the page name', () => {
-    const schema = schemaFor(DOCUMENTS.find((doc) => doc.path === '/privacy')!, SITE) as {
+    const schema = schemaFor(DOCUMENTS.find((doc) => doc.path === '/privacy')!, SITE, ORGANIZATION) as {
       '@graph': Record<string, unknown>[]
     }
-    const crumbs = schema['@graph'][1] as {itemListElement: {name: string}[]}
+    const crumbs = schema['@graph'].find((node) => node['@type'] === 'BreadcrumbList') as {
+      itemListElement: {name: string}[]
+    }
     expect(crumbs.itemListElement.map((item) => item.name)).toEqual(['Home', 'Privacy notice'])
+  })
+
+  it('still works without an organisation (composeDocument called bare)', () => {
+    const schema = schemaFor(services, SITE) as {'@graph': Record<string, unknown>[]}
+    expect(schema['@graph']).toHaveLength(2)
   })
 })
 

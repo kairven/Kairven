@@ -1,12 +1,16 @@
 import type {Plugin} from 'vite'
 import {
   CLAIMS_VERIFIED,
+  CONTACT,
   FAQS,
   PRICING,
   RESULT_STORIES,
+  SERVICES,
   SITE,
+  SOCIALS,
   UNVERIFIED_MARKER,
 } from './src/data/content'
+import {ORGANIZATION_ID, offersNode, organizationNode} from './src/data/schema'
 
 /**
  * Two jobs, one plugin:
@@ -27,38 +31,10 @@ import {
 const MARKUP_PLACEHOLDER = '<!--app-schema-->'
 
 function orgSchema() {
-  return {
-    '@type': 'ProfessionalService',
-    '@id': `${SITE.url}/#organization`,
-    name: SITE.name,
-    url: `${SITE.url}/`,
-    description: SITE.shortDescription,
-    email: SITE.email,
-    founder: {'@type': 'Person', name: SITE.founder},
-    areaServed: {'@type': 'Country', name: 'India'},
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: SITE.locality,
-      addressRegion: SITE.region,
-      postalCode: SITE.postalCode,
-      addressCountry: SITE.country,
-    },
-    knowsAbout: [
-      'AI front desk automation',
-      'WhatsApp lead response',
-      'Local SEO and generative engine optimization',
-      'CRM pipeline automation',
-    ],
-    makesOffer: PRICING.map((plan) => ({
-      '@type': 'Offer',
-      name: plan.name,
-      description: plan.tagline,
-      price: String(plan.inr),
-      priceCurrency: 'INR',
-      url: `${SITE.url}/#pricing`,
-      availability: 'https://schema.org/InStock',
-    })),
-  }
+  // Identity comes from src/data/schema.ts so the homepage and every prerendered
+  // route publish the same entity; the plan prices are added here because the
+  // homepage is the only page that also sells them.
+  return {...organizationNode(), ...offersNode()}
 }
 
 function webSiteSchema() {
@@ -69,7 +45,7 @@ function webSiteSchema() {
     name: SITE.name,
     description: SITE.shortDescription,
     inLanguage: 'en-IN',
-    publisher: {'@id': `${SITE.url}/#organization`},
+    publisher: {'@id': ORGANIZATION_ID},
   }
 }
 
@@ -132,7 +108,7 @@ export function findClaimProblems(): string[] {
       }
     }
   }
-  walk({FAQS, PRICING, RESULT_STORIES, SITE}, '')
+  walk({FAQS, PRICING, RESULT_STORIES, SERVICES, SITE, SOCIALS, CONTACT}, '')
 
   RESULT_STORIES.forEach((story, i) => {
     if (!story.permissionOnFile) {

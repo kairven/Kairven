@@ -168,12 +168,15 @@ describe('the public domain', () => {
     //    ended at "/", while /Services (case-sensitive, no rule match) rendered.
     //
     // 2. `/*  /index.html  200`, the documented Pages SPA fallback. Correct while the
-    //    routes had no documents; they have them now. It also made the middleware's
-    //    404 branch unreachable, so removing that branch changed nothing observable —
-    //    this line was the thing serving the homepage under any invented URL.
+    //    routes had no documents; they have them now.
     //
-    // A local `wrangler pages dev` ignores the catch-all as an infinite loop, so it
-    // cannot tell you this. Only the preview alias can.
+    // Neither generation was ever what answered an invented URL in production:
+    // removing the middleware branch and then this catch-all left the preview alias
+    // and production returning the homepage, byte for byte, on paths that had never
+    // been requested. The remaining suspect is project-level — `not_found_handling:
+    // Single Page App` on the Pages project — which no file in this repository can
+    // change, and which a local `wrangler pages dev` does not emulate either (it
+    // discards this rule as an infinite loop). Do not re-add a fallback to chase it.
     const rules = readFileSync('public/_redirects', 'utf8')
       .split('\n')
       .filter((line) => line.trim() && !line.trim().startsWith('#'))
