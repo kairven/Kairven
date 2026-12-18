@@ -60,7 +60,7 @@ mkdirSync(WORK, {recursive: true})
 // `scripts/assert-release.mjs` exists to stop.
 await build({
   stdin: {
-    contents: `export {DOCUMENTS} from './src/data/pages'\nexport {SITE} from './src/data/content'\n`,
+    contents: `export {DOCUMENTS} from './src/data/pages'\nexport {SITE} from './src/data/content'\nexport {organizationNode} from './src/data/schema'\n`,
     resolveDir: ROOT,
     loader: 'ts',
   },
@@ -89,7 +89,11 @@ await build({
   logLevel: 'warning',
 })
 
-const {DOCUMENTS, SITE} = await import(pathToFileURL(join(WORK, 'data.mjs')).href)
+const {DOCUMENTS, SITE, organizationNode} = await import(pathToFileURL(join(WORK, 'data.mjs')).href)
+
+// The entity node the homepage publishes, reused verbatim on every other route so
+// nine documents stop pointing at an `@id` they never define. Built once, here.
+const organization = organizationNode()
 
 // The module scope needs a window before the app is imported: GSAP's plugin
 // registration and the store both probe for one at import time. Each route then
@@ -134,7 +138,7 @@ for (const doc of DOCUMENTS) {
 
   if (body && body.length < 500) problems.push(`${doc.path}: prerendered body is ${body.length} bytes — too small to be a page`)
 
-  const document = composeDocument({base: html, doc, body, siteUrl: SITE.url})
+  const document = composeDocument({base: html, doc, body, siteUrl: SITE.url, organization})
   problems.push(...verifyDocument({html: document, doc, siteUrl: SITE.url}))
 
   // `<route>.html`, not `<route>/index.html`.

@@ -28,6 +28,10 @@ export const UNVERIFIED_MARKER = '[UNVERIFIED]'
 /** Facts used by the footer, legal pages and generated JSON-LD. */
 export const SITE = {
   name: 'Kairven',
+  /** Registered name, as it appears on the Udyam certificate. Kept separate from
+   *  `name` only so a formal expansion ("Kairven Technologies") is a one-line
+   *  change here rather than a hunt through JSON-LD. */
+  legalName: 'Kairven',
   /** The domain the business actually operates. Every canonical, og:url, JSON-LD
    *  @id and sitemap entry is derived from this one line. */
   url: 'https://kairvenhq.com',
@@ -591,7 +595,56 @@ export const CONTACT = {
   /** MSME registration — a verifiable fact about the business, not a claim. */
   udyam: 'UDYAM-UP-43-0203082',
   founded: 'October 2021',
+  /** The same fact in the form schema.org requires for `foundingDate`. A test
+   *  pins the two together so one cannot be edited without the other. */
+  foundedIso: '2021-10',
 } as const
+
+/**
+ * Verified profiles for `sameAs`, the field that lets a search engine confirm
+ * that the entity on this site is the same entity it already knows.
+ *
+ * Empty on purpose. `sameAs` is reconciled against the page it points at: an
+ * invented `linkedin.com/company/kairven` either 404s or lands on a different
+ * company, and both are worse than omitting the field. Add the URL the day the
+ * profile exists — the JSON-LD picks it up on the next build.
+ */
+export const SOCIALS = [] as const
+
+/**
+ * What the business sells, in the words a buyer searches with.
+ *
+ * One source for three surfaces: the JSON-LD `hasOfferCatalog`, `llms.txt`, and
+ * the services page. Prices are not here — they belong to PRICING, and a second
+ * copy of a number is a number that will disagree with itself.
+ */
+export const SERVICES = [
+  {
+    name: 'Digital infrastructure',
+    description:
+      'One lead ledger and one webhook per channel, so WhatsApp, missed calls, forms and Google enquiries land in a single record instead of five inboxes and a spreadsheet.',
+  },
+  {
+    name: 'Web & funnel engineering',
+    description:
+      'Landing pages, booking paths and diagnostic funnels that hand a qualified enquiry to the front desk, rather than a form that emails nobody.',
+  },
+  {
+    name: 'SEO / AEO / GEO',
+    description:
+      'Structured data, answer-shaped copy and entity markup, so the business is the cited answer when the question is asked in Google, ChatGPT or Perplexity.',
+  },
+  {
+    name: '60-second lead response',
+    description:
+      'Every inbound touchpoint answered inside a minute at any hour, with real calendar availability — the window most local businesses lose the sale in.',
+  },
+  {
+    name: 'Custom CRM & RevOps systems',
+    description:
+      'Pipeline, attribution and follow-up that make the rest measurable: source-level reporting per booked appointment, with stop rules that end a sequence on reply.',
+  },
+] as const
 
 export type WorkItem = {
   name: string

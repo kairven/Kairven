@@ -5,7 +5,8 @@
  */
 
 import {describe, expect, it} from 'vitest'
-import {FAQS, PRICING, SITE} from '../src/data/content'
+import {CONTACT, FAQS, PRICING, SERVICES, SITE, SOCIALS} from '../src/data/content'
+import {ORGANIZATION_ID, organizationNode} from '../src/data/schema'
 import {buildSchema, escapeForScriptTag, findClaimProblems} from '../vite.schema-plugin'
 
 type Graph = {'@graph': Array<Record<string, unknown>>}
@@ -14,8 +15,13 @@ function parse(): Graph {
   return JSON.parse(buildSchema()) as Graph
 }
 
+/** `@type` may be a string or an array — the entity is both a ProfessionalService
+ *  and an Organization, which is the same statement twice by inheritance. */
 function node(type: string): Record<string, unknown> {
-  const found = parse()['@graph'].find((n) => n['@type'] === type)
+  const found = parse()['@graph'].find((n) => {
+    const value = n['@type']
+    return Array.isArray(value) ? value.includes(type) : value === type
+  })
   if (!found) throw new Error(`missing @type ${type}`)
   return found
 }
@@ -29,8 +35,69 @@ describe('generated JSON-LD', () => {
 
   it('includes the organization, the website and the FAQ page', () => {
     expect(node('ProfessionalService')).toBeTruthy()
+    expect(node('Organization')).toBeTruthy()
     expect(node('WebSite')).toBeTruthy()
     expect(node('FAQPage')).toBeTruthy()
+  })
+
+  it('makes the entity verifiable: legal name, registration, founding date, phone', () => {
+    const org = node('Organization')
+    expect(org['@id']).toBe(ORGANIZATION_ID)
+    expect(org.legalName).toBe(SITE.legalName)
+    // The two facts a search engine uses to reconcile this business with the one it
+    // already knows. Both are on the Udyam certificate — nothing here is inferred.
+    expect(org.taxID).toBe(CONTACT.udyam)
+    expect(org.foundingDate).toBe(CONTACT.foundedIso)
+    // schema.org wants `telephone` as a dialable number, not a `tel:` href.
+    expect(org.telephone).toBe('+917398948772')
+    expect(String(org.telephone)).not.toContain('tel:')
+    expect(org.email).toBe(SITE.email)
+  })
+
+  it('states the postal address without inventing a street', () => {
+    const address = node('Organization').address as Record<string, string>
+    expect(address.addressLocality).toBe('Kanpur')
+    expect(address.addressRegion).toBe('Uttar Pradesh')
+    expect(address.postalCode).toBe('208001')
+    expect(address.addressCountry).toBe('IN')
+    // A service-area business has no published street; a guessed one is a factual
+    // claim about a real premises. Add it to SITE when there is a door number.
+    expect(address.streetAddress).toBeUndefined()
+  })
+
+  it('publishes the engagement catalogue as Service offers', () => {
+    const catalog = node('Organization').hasOfferCatalog as {
+      itemListElement: {itemOffered: {'@type': string; name: string; provider: {'@id': string}}}[],
+    }
+    expect(catalog.itemListElement).toHaveLength(SERVICES.length)
+    catalog.itemListElement.forEach((entry, i) => {
+      expect(entry.itemOffered['@type']).toBe('Service')
+      expect(entry.itemOffered.name).toBe(SERVICES[i]!.name)
+      expect(entry.itemOffered.provider['@id']).toBe(ORGANIZATION_ID)
+    })
+  })
+
+  it('omits sameAs while no profile has been verified', () => {
+    // Empty today on purpose: a guessed profile URL either 404s or resolves to a
+    // different company, and Google reconciles sameAs against the page it lands on.
+    expect(SOCIALS).toHaveLength(0)
+    expect(node('Organization').sameAs).toBeUndefined()
+  })
+
+  it('keeps plan prices in the homepage graph, not in the shared identity node', () => {
+    // `organizationNode()` ships on all ten routes; `makesOffer` is home-only, so the
+    // shared builder must not carry a price a page never shows.
+    expect(JSON.stringify(organizationNode())).not.toContain('makesOffer')
+    expect(node('Organization').makesOffer).toBeTruthy()
+  })
+
+  it('keeps the ISO founding date and the prose one in agreement', () => {
+    const iso = /^(\d{4})-(\d{2})$/.exec(CONTACT.foundedIso)
+    expect(iso).toBeTruthy()
+    const [, year, month] = iso!
+    expect(CONTACT.founded).toContain(year)
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    expect(CONTACT.founded).toContain(months[Number(month) - 1])
   })
 
   it('mirrors every visible FAQ question and answer', () => {

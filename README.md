@@ -180,6 +180,23 @@ Web-standard code; everything else is a shim.
 npx wrangler secret put KAIRVEN_WHATSAPP_NUMBER     # Worker (production)
 ```
 
+**Production is the Pages project, and it has its own copy of these variables.** Functions read
+`env.KAIRVEN_WHATSAPP_NUMBER` from the Pages project (`kairven`), not from the Worker — and the
+endpoint degrades loudly rather than silently: with the variable unset it logs
+`KAIRVEN_WHATSAPP_NUMBER is not configured` and returns `503 {"error":"Routing is not configured yet."}`,
+so the visitor's diagnostic stops with a visible error instead of a link to nowhere.
+
+Before deleting the legacy `kairven` Worker (the deployment that serves nothing — no routes, no
+custom domain), confirm the Pages copy exists:
+
+```bash
+npx wrangler pages secret list --project-name kairven     # must list KAIRVEN_WHATSAPP_NUMBER
+```
+
+Set it first if it is missing. Deleting the Worker with the Pages variable unset is how the
+diagnostic form becomes a 503 in production while every test stays green — nothing in this
+repository can see the difference.
+
 Never prefix these with `VITE_` — that inlines them into the client bundle at
 build time and undoes the entire point.
 

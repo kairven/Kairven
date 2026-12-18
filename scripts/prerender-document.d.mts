@@ -13,12 +13,18 @@ export type ComposeInput = {
   doc: PrerenderDocument
   body: string
   siteUrl: string
+  /** The entity node shared with the homepage — see `src/data/schema.ts`. */
+  organization?: Record<string, unknown>
 }
 
 export function canonicalFor(siteUrl: string, path: string): string
 export function setMeta(html: string, key: string, content: string, options?: {optional?: boolean}): string
 export function setLink(html: string, rel: string, href: string): string
 export function nameOf(doc: PrerenderDocument): string
-export function schemaFor(doc: PrerenderDocument, siteUrl: string): Record<string, unknown>
+export function schemaFor(
+  doc: PrerenderDocument,
+  siteUrl: string,
+  organization?: Record<string, unknown>,
+): Record<string, unknown>
 export function composeDocument(input: ComposeInput): string
 export function verifyDocument(input: {html: string; doc: PrerenderDocument; siteUrl: string}): string[]

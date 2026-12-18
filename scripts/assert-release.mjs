@@ -38,11 +38,12 @@ function readSiteUrl() {
   return match[1]
 }
 
-let html, sitemap, robots
+let html, sitemap, robots, llms
 try {
   html = read('dist/index.html')
   sitemap = read('dist/sitemap.xml')
   robots = read('dist/robots.txt')
+  llms = read('dist/llms.txt')
 } catch {
   console.error('assert-release: dist/ is not built — run `npm run build` first.')
   process.exit(1)
@@ -74,6 +75,18 @@ const documents = documentPaths.filter(Boolean).map((path) => {
   return {path, html: existsSync(resolve(root, file)) ? read(file) : ''}
 })
 
+/**
+ * `llms.txt` is the file an answer engine reads before it reads a page, so a build
+ * that silently drops it — a moved `public/` directory, a `publicDir` override —
+ * takes the site out of every assistant index without a single failing page. It is
+ * checked here rather than in vitest because only `dist/` proves it was copied.
+ */
+const llmsCheck = {
+  label: 'llms.txt shipped',
+  ok: llms.startsWith('# ') && llms.length > 400,
+  detail: llms.trim() ? `${llms.length} bytes, one H1` : 'dist/llms.txt is empty',
+}
+
 const result = assertRelease({
   html,
   sitemap,
@@ -84,7 +97,7 @@ const result = assertRelease({
   documents,
 })
 
-for (const {label, ok, detail} of result.checks) {
+for (const {label, ok, detail} of [...result.checks, llmsCheck]) {
   console.log(`${ok ? '✓' : '✗'} ${label} — ${detail}`)
 }
 
@@ -95,8 +108,8 @@ if (!productionUrl) {
   )
 }
 
-if (!result.ok) {
-  const failed = result.checks.filter((c) => !c.ok).length
+if (!result.ok || !llmsCheck.ok) {
+  const failed = [...result.checks, llmsCheck].filter((c) => !c.ok).length
   console.error(`\nassert-release: ${failed} check(s) failed — refusing to publish.`)
   process.exit(1)
 }
