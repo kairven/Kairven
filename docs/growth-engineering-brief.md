@@ -254,7 +254,11 @@ cheapest guard in the repo: it caught four defects that no amount of reading the
 **The quota claim, corrected by arithmetic.** A page view is one document plus ~10 hashed assets.
 Before `_routes.json`, every one of those requests was a billed Function invocation. Now
 `/assets/*`, `/fonts/*`, the icons and the manifest are excluded, so a page view costs **one**
-invocation instead of about twelve — a ~90% cut, not a removal.
+invocation instead of about twelve. That ratio is **modelled from the request count in the build,
+not measured**: Pages Functions invocation metrics come back empty for this account
+(`pagesFunctionsInvocationsAdaptiveGroups` returns no rows), so no figure here has been observed.
+State it as a request-count estimate or not at all — the earlier "~90% cut" read like a measurement
+and was not one.
 
 **Why the documents are not excluded too.** Excluding `/services` and friends would stop the `www` →
 apex 301 for those paths, because that redirect lives in the middleware. Ten duplicate www documents

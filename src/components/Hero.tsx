@@ -46,7 +46,7 @@ export function Hero() {
     <section
       ref={scope}
       id="top"
-      className="relative isolate flex min-h-[100svh] flex-col justify-center overflow-hidden pt-24 pb-10"
+      className="hero-min-h relative isolate flex flex-col justify-center overflow-hidden pt-24 pb-10"
     >
       {/* Base layer is CSS — the GL canvas fades in over it once mounted. */}
       <div className="mesh-bg absolute inset-0 -z-20" aria-hidden="true" />

@@ -21,12 +21,25 @@
  * best page on the site is not a soft-404; it is a duplicate-content surface that
  * grows with every invented URL.
  *
- * Measured on production before this change:
+ * WHAT REMOVING IT DID **NOT** FIX — corrected by measurement, 16 Dec
  *
- *   GET /zzz-path-probe-991   →  200 + the full homepage document
- *   GET /services             →  200 + the services document
+ * The obvious reading, written here first and wrong, was that deleting this branch
+ * would turn an unknown path into a 404 on production. It did not. Measured after
+ * the deploy, on a path that had never been requested before (so not a cached
+ * response), production still answered `/zzz-*` with the full homepage while all
+ * ten documents kept serving correctly.
  *
- * After it, the first is a 404 and the second is untouched.
+ * That result rules out every file in this repository: `_redirects` was reduced to
+ * comments, this branch is gone, and the remaining Function only calls
+ * `context.next()`. The cause is `not_found_handling: Single Page App` on the Pages
+ * project — one dashboard switch, no code change, and nothing a commit can do about
+ * it. `scripts/check-live.mjs` now probes for it on every deploy so it cannot be
+ * forgotten; see `scripts/live-assessment.mjs` for why that check warns rather than
+ * fails.
+ *
+ * Kept as a comment because the deleted code was reasonable, was reviewed twice,
+ * and was still wrong about its own effect — the next person deserves the
+ * correction rather than the confident version.
  *
  * WHAT WAS DELIBERATELY KEPT
  *

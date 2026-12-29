@@ -193,11 +193,16 @@ export function AuditModal() {
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-[#050507]/80 backdrop-blur-md data-[state=open]:animate-[fadeIn_240ms_ease-out]" />
         <Dialog.Content
           className={cn(
-            'glass-panel fixed top-1/2 left-1/2 z-[71] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2',
-            'max-h-[92svh] overflow-y-auto rounded-[var(--radius-panel)] p-6 shadow-[0_50px_140px_-40px_rgba(0,0,0,0.95)] md:p-8',
+            'glass-panel dialog-panel fixed top-1/2 left-1/2 z-[71] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2',
+            'overflow-y-auto rounded-[var(--radius-panel)] p-6 shadow-[0_50px_140px_-40px_rgba(0,0,0,0.95)] md:p-8',
             'data-[state=open]:animate-[modalIn_320ms_cubic-bezier(0.16,1,0.3,1)]',
           )}
           aria-describedby="audit-desc"
+          // Lenis is stopped while this dialog is open, and a stopped Lenis cancels
+          // every wheel event on the page (lenis 1.3.30, onVirtualScroll). Without
+          // this attribute the panel's overflow-y-auto never sees a wheel, which is
+          // why the form did not scroll on desktop while touching fine on a phone.
+          data-lenis-prevent=""
         >
           <Dialog.Close
             className="absolute top-5 right-5 flex size-8 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text-primary"

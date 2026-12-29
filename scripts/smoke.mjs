@@ -180,6 +180,24 @@ check(
   /<link rel="canonical" href="https:\/\/kairvenhq\.com\/" \/>/.test(html),
 )
 check('apple touch icon exists', existsSync('public/apple-touch-icon.png'))
+
+// The diagnostic panel's height fallback, asserted against the *built* stylesheet.
+// A second `max-height` inside one rule is legal CSS and is removed by the
+// minifier, so a source-level test can pass while dist/ ships a panel with no
+// fallback — which is exactly what happened here once. Only the built file is
+// evidence.
+{
+  const href = /<link[^>]+rel="stylesheet"[^>]+href="([^"]+\.css)"/.exec(html)?.[1]
+  const css = href && existsSync(`dist${href}`) ? readFileSync(`dist${href}`, 'utf8') : ''
+  check(
+    'panel keeps a vh height fallback after minification',
+    /\.dialog-panel\{[^}]*max-height:92vh/.test(css),
+  )
+  check(
+    'panel upgrades to svh only where it is understood',
+    /@supports \(max-height:100svh\)\{\.dialog-panel\{max-height:92svh/.test(css),
+  )
+}
 // The no-JS fallback used to be the only pricing a crawler could read, and it
 // was a copy that had to be kept in sync by hand. The prerendered body replaces
 // it: the prices are in the document because the page was rendered, not because
