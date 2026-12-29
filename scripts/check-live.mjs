@@ -30,6 +30,14 @@
  *      all.
  *
  * Neither is covered by `npm run verify`, which is offline and cannot see them.
+ * Both are implemented below as ONE request each — the header described them for a
+ * week before any code ran, which is the same defect as a comment that documents a
+ * guarantee the code does not provide.
+ *
+ * The unknown-path check is a warning by default rather than a failure: the fix is
+ * a Pages dashboard switch, so a red job for a setting no commit can reach is how
+ * a team learns to skip red. `KAIRVEN_STRICT_404=1` promotes it to a failure once
+ * the switch is flipped.
  */
 import {readFileSync, existsSync} from 'node:fs'
 import {dirname, join} from 'node:path'
@@ -129,7 +137,56 @@ async function probeRoutes() {
   return results
 }
 
+/** A path that cannot exist. No retry: a soft 404 is a stable answer, not a race. */
+async function probeUnknownPath() {
+  try {
+    const res = await fetch(`${baseUrl}/zzz-path-probe-991`, {
+      headers: {'cache-control': 'no-cache', 'user-agent': 'kairven-check-live'},
+      redirect: 'follow',
+    })
+    const body = await res.text()
+    return {status: res.status, bytes: body.length}
+  } catch (error) {
+    console.warn(
+      `check-live: unknown-path probe unreachable — ${error instanceof Error ? error.message : error}`,
+    )
+    return undefined
+  }
+}
+
+/**
+ * The www host, with redirects NOT followed. With `follow`, apex and www return the
+ * same 200 and the regression is invisible; with `manual`, a 200 is proof that www
+ * is serving a duplicate document.
+ *
+ * Only probed against the production apex — a preview alias has no www host, and a
+ * probe that fails for an unrelated reason is a probe people disable.
+ */
+async function probeWww() {
+  let url
+  try {
+    url = new URL(baseUrl)
+  } catch {
+    return undefined
+  }
+  if (url.hostname !== 'kairvenhq.com') return undefined
+
+  const path = '/services'
+  try {
+    const res = await fetch(`https://www.kairvenhq.com${path}`, {
+      headers: {'cache-control': 'no-cache', 'user-agent': 'kairven-check-live'},
+      redirect: 'manual',
+    })
+    return {status: res.status, location: res.headers.get('location') ?? '', path}
+  } catch (error) {
+    console.warn(`check-live: www probe unreachable — ${error instanceof Error ? error.message : error}`)
+    return undefined
+  }
+}
+
 const routes = await probeRoutes()
+const unknownPath = await probeUnknownPath()
+const www = await probeWww()
 
 const result = assessLive({
   status: home.status,
@@ -138,16 +195,27 @@ const result = assessLive({
   expectedSha,
   expectedEmail,
   routes,
+  unknownPath,
+  www,
+  strict404: process.env.KAIRVEN_STRICT_404 === '1',
 })
 
 const width = Math.max(...result.checks.map((c) => c.label.length))
 for (const item of result.checks) {
-  const mark = item.ok ? 'ok  ' : 'FAIL'
+  const mark = item.ok ? 'ok  ' : item.severity === 'warn' ? 'WARN' : 'FAIL'
   console.log(`${mark}  ${item.label.padEnd(width)}  ${item.detail}`)
 }
 
+const warnings = result.checks.filter((c) => !c.ok && c.severity === 'warn').length
+
 if (result.ok) {
   console.log(`\ncheck-live: ${baseUrl} is serving build ${result.stamp}`)
+  if (warnings) {
+    console.log(
+      `${warnings} production defect(s) outstanding that no commit in this repository can fix. ` +
+        'See the WARN lines above.',
+    )
+  }
   process.exit(0)
 }
 

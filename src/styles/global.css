@@ -174,6 +174,49 @@
     border: 1px solid var(--hairline);
   }
 
+  /* The diagnostic panel's height, in two declarations on purpose.
+     `vh` first because every browser understands it; `svh` after it so the panel is
+     never hidden behind mobile browser chrome where it is understood. A lone
+     `svh` declaration is DROPPED by Safari < 15.4 and by the webviews people
+     actually open WhatsApp links in — and with no max-height the panel grows past
+     the viewport while Radix holds the body scroll lock, so the form cannot be
+     scrolled or closed. Both symptoms were reported on the live site. */
+  .dialog-panel {
+    max-height: 92vh;
+    overscroll-behavior: contain;
+  }
+
+  /* A second declaration inside the same rule does NOT survive the build: Lightning
+     CSS collapses `max-height: 92vh; max-height: 92svh;` into the last one, because
+     it assumes the browser that parses the file supports the second. Verified in
+     dist/assets/*.css — the fallback was gone and the fix looked applied. An
+     `@supports` block is what keeps both: engines without `svh` never enter it. */
+  @supports (max-height: 100svh) {
+    .dialog-panel {
+      max-height: 92svh;
+    }
+  }
+
+  /* Lenis cancels every wheel event while it is stopped, and `stop()` is exactly
+     what an open modal does. `data-lenis-prevent` is its documented opt-out: the
+     library returns before `preventDefault()` when the attribute is in the event's
+     composed path, so the panel keeps native scrolling. */
+  [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+
+  /* Same vh → svh ordering for the hero, where a dropped `svh` is cosmetic rather
+     than fatal: the section is only as tall as its content. */
+  .hero-min-h {
+    min-height: 100vh;
+  }
+
+  @supports (min-height: 100svh) {
+    .hero-min-h {
+      min-height: 100svh;
+    }
+  }
+
   /* Gold telemetry tag — small status/metric labels */
   .telemetry-tag {
     font-family: var(--font-mono);

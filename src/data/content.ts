@@ -265,7 +265,7 @@ export const FAQS = [
   },
   {
     q: 'Where is the business located?',
-    a: 'Kairven is based in Kanpur, Uttar Pradesh, India, and serves clients across India remotely. The founder is Mohammad Sameer Khan.',
+    a: 'Kairven is based in Kanpur, Uttar Pradesh, India, and serves clients worldwide remotely. The founder is Mohammad Sameer Khan.',
   },
   {
     q: 'What happens in the free diagnostic?',
