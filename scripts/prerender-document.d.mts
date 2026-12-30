@@ -6,7 +6,13 @@
  * second implementation to keep in sync, so this file declares shapes only.
  */
 
-export type PrerenderDocument = {path: string; title: string; description: string}
+export type PrerenderDocument = {
+  path: string
+  title: string
+  description: string
+  /** Rendered FAQs; when present the document also gets a `FAQPage` node. */
+  faqs?: readonly {q: string; a: string}[]
+}
 
 export type ComposeInput = {
   base: string

@@ -253,6 +253,74 @@ check('/work renders its own page', /Live builds, not mockups/i.test(workText))
 check('/work links a live build', !!workPage.doc.querySelector('a[href^="https://london-pro-plumbing"]'))
 check('/work lists the automation CRM', /Kairven Automation Workflow CRM/.test(workText))
 
+// The industry pages. Three claims are being checked, and none of them is
+// "the route returns 200": that a page renders at all, that it links to its
+// siblings (an orphan page is a page nobody crawls), and that it carries no
+// price — tiers live on /pricing and a second copy is a second number to keep in
+// sync with PRICING.
+const industriesPage = await mountPage('http://localhost:5173/industries')
+await ready(industriesPage)
+const industriesText = industriesPage.doc.body.textContent ?? ''
+check('/industries lists all three trades', /three very different leaks/i.test(industriesText))
+check(
+  '/industries links each trade page',
+  ['clinics-dental', 'home-services-hvac', 'coaching'].every(
+    (slug) => industriesPage.doc.querySelector(`a[href="/industries/${slug}"]`) !== null,
+  ),
+)
+check('/industries quotes no price', !/₹/.test(industriesText))
+
+for (const [slug, headline, question] of [
+  [
+    'clinics-dental',
+    /books with whoever answers first/i,
+    /Does the AI answer clinical questions/i,
+  ],
+  [
+    'home-services-hvac',
+    /next number on the list/i,
+    /while the crew is on a roof/i,
+  ],
+  ['coaching', /died in the inbox/i, /turn away people who are not a fit/i],
+]) {
+  const page = await mountPage(`http://localhost:5173/industries/${slug}`)
+  await ready(page)
+  const text = page.doc.body.textContent ?? ''
+  check(`/industries/${slug} renders its own argument`, headline.test(text))
+  check(`/industries/${slug} answers a question on the page`, question.test(text))
+  check(`/industries/${slug} quotes no price`, !/₹/.test(text))
+  check(
+    `/industries/${slug} offers both ways in`,
+    page.doc.querySelector('a[href="https://calendly.com/sameer-kairvenhq"]') !== null &&
+      /WhatsApp/.test(text),
+  )
+  const faq = JSON.parse(
+    /<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/.exec(
+      readFileSync(`dist/industries/${slug}.html`, 'utf8'),
+    )?.[1] ?? '{"@graph":[]}',
+  )['@graph'].find((node) => node['@type'] === 'FAQPage')
+  check(
+    `/industries/${slug} publishes the FAQ it renders`,
+    !!faq && faq.mainEntity.length === 3,
+  )
+}
+
+// The diagnostic used to mount only inside the home branch of `App`, so the
+// "Free diagnostic" button in the navbar did nothing on the other nine
+// documents: it set store state and nothing was listening. A click that opens
+// nothing is a dead CTA, and nothing was asserting a sub-page click before this.
+const pricingPage = await mountPage('http://localhost:5173/pricing')
+await ready(pricingPage)
+const openDiagnostic = [...pricingPage.doc.querySelectorAll('button')].find((button) =>
+  /free diagnostic/i.test(button.textContent ?? ''),
+)
+openDiagnostic?.dispatchEvent(new pricingPage.doc.defaultView.MouseEvent('click', {bubbles: true}))
+await new Promise((resolve) => setTimeout(resolve, 80))
+check(
+  'the diagnostic opens from a sub-page, not just the homepage',
+  !!pricingPage.doc.querySelector('[role="dialog"]'),
+)
+
 const contactPage = await mountPage('http://localhost:5173/contact')
 await ready(contactPage)
 const contactText = contactPage.doc.body.textContent ?? ''

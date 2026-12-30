@@ -75,6 +75,14 @@ Monthly, in INR, published on /pricing with the one-time setup for each plan:
   enquiry flow leaks.
 - [Contact](https://kairvenhq.com/contact) — direct lines and the booking link.
 - [FAQ](https://kairvenhq.com/faq) — the questions asked before signing.
+- [Industries](https://kairvenhq.com/industries) — the three trades documented so far,
+  and what changes per trade.
+- [Clinics & dental](https://kairvenhq.com/industries/clinics-dental) — appointments,
+  recall and the clinical questions the front desk must not answer.
+- [Home services & HVAC](https://kairvenhq.com/industries/home-services-hvac) — hazard
+  calls, dispatch windows and quote follow-up that stops at three attempts.
+- [Coaching](https://kairvenhq.com/industries/coaching) — enrolment calls, no-show rules
+  and the outcome claims the system will not make.
 - [Privacy](https://kairvenhq.com/privacy) — what is collected, under India's DPDP Act.
 - [Terms](https://kairvenhq.com/terms) — scope, billing and exit.
 

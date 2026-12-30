@@ -90,7 +90,7 @@ export function nameOf(doc) {
  * prices on pages that do not sell the plan. Both are statements about the page
  * that would be false on it.
  *
- * @param {{path: string, title: string, description: string}} doc
+ * @param {{path: string, title: string, description: string, faqs?: readonly {q: string, a: string}[]}} doc
  * @param {string} siteUrl
  * @param {Record<string, unknown>} [organization] Shared entity node
  * @returns {Record<string, unknown>}
@@ -101,6 +101,23 @@ export function schemaFor(doc, siteUrl, organization) {
 
   const graph = []
   if (organization) graph.push(organization)
+  // Nested routes get a middle crumb. `/industries/<slug>` is two levels deep and
+  // a Home > page breadcrumb would claim the page hangs directly off the root,
+  // which is a different URL than the one the footer links to.
+  const nested = doc.path.startsWith('/industries/')
+  const crumbs = [
+    {'@type': 'ListItem', position: 1, name: 'Home', item: `${base}/`},
+    ...(nested
+      ? [{'@type': 'ListItem', position: 2, name: 'Industries', item: `${base}/industries`}]
+      : []),
+    {
+      '@type': 'ListItem',
+      position: nested ? 3 : 2,
+      name: nameOf(doc),
+      item: url,
+    },
+  ]
+
   graph.push(
     {
       '@type': 'WebPage',
@@ -114,12 +131,27 @@ export function schemaFor(doc, siteUrl, organization) {
     {
       '@type': 'BreadcrumbList',
       '@id': `${url}#breadcrumb`,
-      itemListElement: [
-        {'@type': 'ListItem', position: 1, name: 'Home', item: `${base}/`},
-        {'@type': 'ListItem', position: 2, name: nameOf(doc), item: url},
-      ],
+      itemListElement: crumbs,
     },
   )
+
+  // The FAQ node is built from the same objects the component renders, so a
+  // question cannot exist in the markup and not on the page. Pages with no
+  // visible FAQ get no FAQPage — an empty or invented one is a markup lie.
+  if (Array.isArray(doc.faqs) && doc.faqs.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${url}#faq`,
+      url,
+      inLanguage: 'en-IN',
+      isPartOf: {'@id': `${url}#webpage`},
+      mainEntity: doc.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.q,
+        acceptedAnswer: {'@type': 'Answer', text: faq.a},
+      })),
+    })
+  }
 
   return {
     '@context': 'https://schema.org',

@@ -1,4 +1,5 @@
 import type {PageRoute} from './content'
+import {INDUSTRIES} from './industries'
 
 /**
  * ============================================================================
@@ -72,6 +73,12 @@ export const PAGE_META: Record<PageRoute, PageMeta> = {
 export type Document = {
   /** Path as requested, always with a leading slash. `/` is the home document. */
   path: string
+  /**
+   * Questions the page visibly renders, in order. When present, the prerenderer
+   * adds a `FAQPage` node built from these — the same objects the component maps
+   * over, so schema and DOM cannot disagree.
+   */
+  faqs?: readonly {q: string; a: string}[]
   /** `<title>`, brand-included, unique across the ten. */
   title: string
   /** Meta description. One sentence and a half, unique across the ten. */
@@ -140,6 +147,30 @@ export const DOCUMENTS: readonly Document[] = [
     title: 'Privacy notice | Kairven',
     description:
       'What this site collects, why, how long it is kept, who it is shared with, and the rights you have under India’s DPDP Act, UK GDPR, GDPR, Australian and California law.',
+  },
+  {
+    path: '/industries',
+    title: 'Industries — three trades, three different leaks | Kairven',
+    description:
+      'Clinics, home services and coaching lose enquiries in different ways. What changes per trade is the escalation rule and where the system has to stop — not the engine.',
+  },
+  {
+    path: INDUSTRIES['clinics-dental'].path,
+    title: INDUSTRIES['clinics-dental'].metaTitle,
+    description: INDUSTRIES['clinics-dental'].description,
+    faqs: INDUSTRIES['clinics-dental'].faqs,
+  },
+  {
+    path: INDUSTRIES['home-services-hvac'].path,
+    title: INDUSTRIES['home-services-hvac'].metaTitle,
+    description: INDUSTRIES['home-services-hvac'].description,
+    faqs: INDUSTRIES['home-services-hvac'].faqs,
+  },
+  {
+    path: INDUSTRIES.coaching.path,
+    title: INDUSTRIES.coaching.metaTitle,
+    description: INDUSTRIES.coaching.description,
+    faqs: INDUSTRIES.coaching.faqs,
   },
   {
     path: '/terms',
