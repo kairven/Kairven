@@ -20,6 +20,8 @@
  * ============================================================================
  */
 
+import {INDUSTRY_PATHS} from './industries'
+
 export const CLAIMS_VERIFIED = true
 
 /** Marker that fails the production build. Never ship a string containing it. */
@@ -729,4 +731,20 @@ export const PAGE_ROUTES: readonly PageRoute[] = [
   'faq',
 ] as const
 
-export const SITE_PATHS = ['/', '/privacy', '/terms', ...PAGE_ROUTES.map((p) => `/${p}`)] as const
+/**
+ * Every indexable URL. The industry pages are listed explicitly because they are
+ * nested (`/industries/<slug>`) and therefore not derivable from `PAGE_ROUTES`,
+ * which is a flat slug list used for nav labels.
+ *
+ * `tests/prerender.test.ts` asserts this array and `DOCUMENTS` cover the same
+ * paths, and `scripts/assert-release.mjs` asserts the sitemap covers it too — a
+ * URL here with no document is a 200 soft-404, which is worse than a 404.
+ */
+export const SITE_PATHS = [
+  '/',
+  '/privacy',
+  '/terms',
+  '/industries',
+  ...INDUSTRY_PATHS,
+  ...PAGE_ROUTES.map((p) => `/${p}`),
+] as const

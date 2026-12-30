@@ -36,8 +36,15 @@ import {FinalCta} from './components/FinalCta'
 import {Footer} from './components/Footer'
 import {Legal} from './components/Legal'
 import {Page} from './components/Page'
+import {IndustriesIndex, IndustryPage, IndustryMissing, industryFromPath} from './components/Industries'
 
-type Route = 'home' | 'privacy' | 'terms' | PageRoute
+/**
+ * `'industries'` is a route of its own because the URL space is nested:
+ * `/industries` and `/industries/<slug>` share a branch, but `<slug>` decides
+ * which document renders. `currentRoute()` therefore reports the branch and
+ * `industryFromPath()` reports the leaf.
+ */
+type Route = 'home' | 'privacy' | 'terms' | 'industries' | PageRoute
 
 /**
  * Static routes, no router dependency.
@@ -53,30 +60,29 @@ function currentRoute(): Route {
   const path = window.location.pathname.replace(/\/+$/, '').toLowerCase()
   if (path === '/privacy') return 'privacy'
   if (path === '/terms') return 'terms'
+  if (path === '/industries' || path.startsWith('/industries/')) return 'industries'
   const slug = path.replace(/^\//, '')
   if ((PAGE_ROUTES as readonly string[]).includes(slug)) return slug as PageRoute
   return 'home'
 }
 
-export default function App() {
-  const route = currentRoute()
-
-  useEffect(() => {
-    // Exactly one Lenis instance, one ticker. Nothing else may create a loop.
-    initSmoothScroll()
-
-    // Sections below the fold shift the document height after hydration;
-    // refresh once the browser is idle so pinned triggers measure correctly.
-    const refresh = () => ScrollTrigger.refresh()
-    const id = window.setTimeout(refresh, 400)
-    window.addEventListener('load', refresh)
-
-    return () => {
-      window.clearTimeout(id)
-      window.removeEventListener('load', refresh)
-      destroySmoothScroll()
-    }
-  }, [route])
+/**
+ * The branch tree, kept separate from `App` so the modal can be mounted once for
+ * every route instead of per branch.
+ *
+ * It used to be mounted only in the home branch, which silently broke the CTA on
+ * the other nine documents: `openAudit()` flipped store state and nothing was
+ * listening, so the diagnostic button did nothing on `/pricing`, `/contact`,
+ * `/audit` and every industry page. A modal that only exists on the homepage is
+ * a modal that does not exist.
+ */
+function RouteView({route}: {route: Route}) {
+  if (route === 'industries') {
+    const path = window.location.pathname.replace(/\/+$/, '').toLowerCase()
+    if (path === '/industries') return <IndustriesIndex />
+    const industry = industryFromPath(path)
+    return industry ? <IndustryPage industry={industry} /> : <IndustryMissing />
+  }
 
   if (route === 'privacy' || route === 'terms') {
     return <Legal kind={route} />
@@ -127,7 +133,36 @@ export default function App() {
       </main>
 
       <Footer />
+    </>
+  )
+}
 
+export default function App() {
+  const route = currentRoute()
+
+  useEffect(() => {
+    // Exactly one Lenis instance, one ticker. Nothing else may create a loop.
+    initSmoothScroll()
+
+    // Sections below the fold shift the document height after hydration;
+    // refresh once the browser is idle so pinned triggers measure correctly.
+    const refresh = () => ScrollTrigger.refresh()
+    const id = window.setTimeout(refresh, 400)
+    window.addEventListener('load', refresh)
+
+    return () => {
+      window.clearTimeout(id)
+      window.removeEventListener('load', refresh)
+      destroySmoothScroll()
+    }
+  }, [route])
+
+  return (
+    <>
+      <RouteView route={route} />
+      {/* One modal, every route. Its open state lives in the store, so the
+          triggers in the navbar, footer, pricing cards and industry CTAs all
+          resolve to the same instance. */}
       <AuditModal />
     </>
   )

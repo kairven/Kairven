@@ -64,6 +64,12 @@ export function Footer() {
 
           <nav aria-label="Pages" className="flex flex-col gap-2.5">
             <p className="mono-label mb-1 text-[0.6rem]">Pages</p>
+            <a
+              href="/industries"
+              className="w-fit text-[0.82rem] text-text-muted transition-colors hover:text-text-primary"
+            >
+              Industries
+            </a>
             {PAGE_ROUTES.map((slug) => (
               <a
                 key={slug}
