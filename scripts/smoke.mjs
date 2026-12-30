@@ -367,6 +367,7 @@ await ready(privacy)
 const ptext = privacy.doc.body.textContent ?? ''
 check('/privacy renders the notice', /Privacy notice/i.test(ptext))
 check('/privacy mentions the data collected', /name, your business name/i.test(ptext))
+check('/privacy discloses Google Tag Manager', /Google Tag Manager/i.test(ptext))
 // The site sells into IN/US/UK/AU. A notice that names only one regime is a gap
 // that would only surface in a dispute, so each one is asserted here.
 check('/privacy covers India (DPDP)', /Digital Personal Data Protection Act/i.test(ptext))
@@ -429,6 +430,15 @@ const documents = publishedPaths.map((path) => {
 })
 
 check(`every sitemap URL has its own document (${publishedPaths.length})`, documents.every((d) => d.html))
+
+check(
+  'every prerendered document includes the Google Tag Manager bootstrap',
+  documents.every(
+    (d) =>
+      (d.html.match(/https:\/\/www\.googletagmanager\.com\/gtm\.js\?id=GTM-TFXHTCMD/g) ?? []).length === 1 &&
+      d.html.includes('window.dataLayer = window.dataLayer || [];'),
+  ),
+)
 
 const canonicalOf = (htmlText) => /<link rel="canonical" href="([^"]*)"/.exec(htmlText)?.[1] ?? ''
 const titleOf = (htmlText) => /<title>([^<]*)<\/title>/.exec(htmlText)?.[1] ?? ''

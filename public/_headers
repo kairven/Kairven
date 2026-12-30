@@ -16,15 +16,18 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.googletagmanager.com https://www.google-analytics.com; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com; frame-ancestors 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
   Cache-Control: max-age=0, must-revalidate
 
 # 'unsafe-inline' in script-src covers the JSON-LD block that vite.schema-plugin
-# injects into index.html, and in style-src covers the inline style attributes
-# Tailwind/CSS-variable usage relies on. There is no user-generated HTML rendered
-# by this app and no third-party script, so the practical XSS surface is small.
-# To remove 'unsafe-inline' from script-src, emit a sha256 hash of the JSON-LD in
-# place of the directive (see README → Security headers).
+# injects into index.html and the Google Tag Manager bootstrap, and in style-src
+# covers the inline style attributes Tailwind/CSS-variable usage relies on.
+# Google's loader and Analytics endpoints are explicitly allowlisted so GTM is
+# not blocked by the CSP. Tags added inside the GTM container may need their own
+# script/connect/img allowlist entries. There is no user-generated HTML rendered
+# by this app, so the practical XSS surface is small. To remove 'unsafe-inline'
+# from script-src, emit a sha256 hash of the JSON-LD in place of the directive
+# (see README → Security headers).
 
 # Hashed assets are immutable — cache for a year and never revalidate.
 /assets/*
