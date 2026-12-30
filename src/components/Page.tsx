@@ -1,6 +1,7 @@
-import {ArrowUpRight, Calendar, Check, Mail, MapPin, MessageCircle, Phone} from 'lucide-react'
+import {ArrowRight, ArrowUpRight, Calendar, Check, Mail, MapPin, MessageCircle, Phone} from 'lucide-react'
 import {CONTACT, SITE, WORK_ITEMS, whatsappLink, type PageRoute} from '@/data/content'
 import {PAGE_META} from '@/data/pages'
+import {INDUSTRY_LIST} from '@/data/industries'
 import {useAppStore} from '@/lib/store'
 import {useSectionReveal} from '@/lib/useSectionReveal'
 import {Navbar} from './Navbar'
@@ -252,12 +253,52 @@ function AuditPanel() {
 }
 
 /** What each route renders, in page order. */
+/**
+ * The link strip that keeps `/industries` more than a footer entry.
+ *
+ * `/services` is a priority-0.9 URL and its body is three borrowed sections, so
+ * it carried no link to the trade pages at all: the only inbound path was the
+ * footer, which every page already has. Crawl depth is the difference between a
+ * page that gets indexed in a week and one that waits a month.
+ *
+ * It adds no facts. The trade pages own their own arguments; this says what
+ * changes between them and links out.
+ */
+function TradeLinks() {
+  return (
+    <section className="pb-24">
+      <div className="shell">
+        <p className="mono-label">The same engine, three trades</p>
+        <p className="mt-4 max-w-2xl text-[0.95rem] leading-relaxed text-text-muted">
+          Capture, qualification, booking and follow-up are wired once and deployed per trade. What
+          changes is what counts as urgent, who may answer, and where the system has to stop and hand
+          over — and each trade page states that boundary in its own words.
+        </p>
+        <nav className="mt-6 grid gap-2" aria-label="Industry pages">
+          {INDUSTRY_LIST.map((industry) => (
+            <a
+              key={industry.slug}
+              href={industry.path}
+              className="group flex flex-wrap items-baseline justify-between gap-2 border-t border-white/[0.06] py-3 text-text-muted transition-colors hover:text-text-primary"
+            >
+              <span className="mono-label text-[0.6rem]">{industry.eyebrow}</span>
+              <span className="text-[0.9rem]">{industry.title}</span>
+              <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2} />
+            </a>
+          ))}
+        </nav>
+      </div>
+    </section>
+  )
+}
+
 function Content({route}: {route: PageRoute}) {
   switch (route) {
     case 'services':
       return (
         <>
           <Architecture />
+          <TradeLinks />
           <Comparison />
           <FinalCta />
         </>

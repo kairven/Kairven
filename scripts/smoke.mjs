@@ -258,6 +258,19 @@ check('/work lists the automation CRM', /Kairven Automation Workflow CRM/.test(w
 // siblings (an orphan page is a page nobody crawls), and that it carries no
 // price — tiers live on /pricing and a second copy is a second number to keep in
 // sync with PRICING.
+// /services is a priority-0.9 URL whose body is three borrowed sections, so it
+// used to carry no link to the trade pages: footer-only inbound, same depth as
+// every other URL on the site. This asserts the strip exists and points at all
+// three, because an orphaned page is a page that waits a month to be crawled.
+const servicesPage = await mountPage('http://localhost:5173/services')
+await ready(servicesPage)
+check(
+  '/services links all three trade pages',
+  ['clinics-dental', 'home-services-hvac', 'coaching'].every(
+    (slug) => servicesPage.doc.querySelector(`a[href="/industries/${slug}"]`) !== null,
+  ),
+)
+
 const industriesPage = await mountPage('http://localhost:5173/industries')
 await ready(industriesPage)
 const industriesText = industriesPage.doc.body.textContent ?? ''
