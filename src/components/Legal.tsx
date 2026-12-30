@@ -7,7 +7,8 @@ import {CONTACT, SITE} from '@/data/content'
  * These are real pages, not a modal: a notice has to be linkable, citable and
  * readable before someone submits a form. The content describes what this
  * codebase actually does — three form fields, a source tag, a rate-limit bucket
- * keyed by IP, no cookies, no analytics, no pixels, delivery via WhatsApp.
+ * keyed by IP, no cookies from the diagnostic endpoint, Google Tag Manager for
+ * site measurement, and delivery via WhatsApp.
  *
  * If the implementation changes (analytics, CRM sync, email marketing), this
  * file has to change with it; the privacy notice is a description of the system,
@@ -93,8 +94,12 @@ function Privacy() {
         </p>
         <p>
           We record the IP address of the request for a few minutes, solely to rate-limit abuse of the
-          endpoint. We do not set cookies, and we do not load analytics, advertising pixels, session
-          recorders or third-party fonts. Nothing here tracks you across other websites.
+          endpoint; the diagnostic endpoint does not set cookies. Separately, this site loads Google
+          Tag Manager. Google and the tags configured in that container may
+          set cookies or similar identifiers and process page-view, device and usage data for analytics
+          or advertising. The container configuration determines which tags run and how Google retains
+          their data. The site itself does not load session recorders or third-party fonts; any resources
+          loaded by GTM tags are controlled by the container.
         </p>
       </Section>
 
@@ -103,20 +108,23 @@ function Privacy() {
           The form is sent to our own server, which returns a WhatsApp link your browser opens. The
           message you send lands in our WhatsApp Business inbox, operated by Meta Platforms, so its
           content is also processed by WhatsApp under its own terms. Our site and the endpoint are
-          hosted by Cloudflare. If we work together, project details move into our CRM.
+          hosted by Cloudflare. Google Tag Manager is a separate provider; data processed through it or
+          its configured tags is handled under the relevant provider’s privacy terms. If we work together,
+          project details move into our CRM.
         </p>
         <p>
-          We do not sell your details, we do not share them for cross-context behavioural advertising,
-          we do not rent lists, and we do not add you to a newsletter. There is nothing to opt out of
-          because there is no sale or share to opt out of.
+          We do not sell the details submitted through the diagnostic form, we do not rent lists, and we
+          do not add you to a newsletter. The diagnostic form details are not sent to Google Tag Manager
+          by this code; any processing by Google Tag Manager tags is separate and controlled by the
+          container configuration.
         </p>
       </Section>
 
       <Section title="International transfers">
         <p>
           {SITE.name} operates from India and works with clients in India, the Gulf, the United
-          Kingdom, the European Union, Australia and North America. Meta and Cloudflare may process
-          the data described above outside your country, including in the United States. Where a
+          Kingdom, the European Union, Australia and North America. Meta, Google and Cloudflare may
+          process the data described above outside your country, including in the United States. Where a
           transfer requires safeguards, we rely on the provider’s standard contractual clauses and
           equivalent transfer terms. You can ask us which providers are involved at any time.
         </p>
@@ -124,14 +132,14 @@ function Privacy() {
 
       <Section title="Why we hold it, and for how long">
         <p>
-          We use the details only to reply to your request, prepare the audit you asked for, and
-          follow up on that conversation. If we do not go on to work together, the request and the
+          We use the diagnostic form details only to reply to your request, prepare the audit you asked for,
+          and follow up on that conversation. If we do not go on to work together, the request and the
           conversation are deleted within 24 months. If we do work together, the engagement agreement
           sets the retention period for project records, and statutory retention rules for invoices
           apply.
         </p>
         <p>
-          Our lawful bases are: <strong>consent</strong>, given by submitting the form (DPDP Act;
+          Our lawful bases for the diagnostic form are: <strong>consent</strong>, given by submitting the form (DPDP Act;
           UK/EU GDPR Article 6(1)(a)); our <strong>legitimate interests</strong> in answering a
           business enquiry and in preventing abuse of the endpoint (GDPR Article 6(1)(f)); and, where
           we are already in a contract with you, performance of that contract (Article 6(1)(b)). You
@@ -171,8 +179,8 @@ function Privacy() {
           <li>
             <strong>United States, including California (CCPA/CPRA)</strong> — to know what is
             collected, to delete, to correct, and to be free from discrimination for exercising those
-            rights. We do not sell or share personal information as those terms are defined, so there
-            is no opt-out to exercise. California residents may contact the California Privacy
+            rights. The diagnostic form details are not sold or shared by this code. Any processing by
+            Google Tag Manager tags is separate; California residents may contact the California Privacy
             Protection Agency or the Attorney General.
           </li>
         </ul>
