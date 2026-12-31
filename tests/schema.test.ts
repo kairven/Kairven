@@ -77,11 +77,17 @@ describe('generated JSON-LD', () => {
     })
   })
 
-  it('omits sameAs while no profile has been verified', () => {
-    // Empty today on purpose: a guessed profile URL either 404s or resolves to a
-    // different company, and Google reconciles sameAs against the page it lands on.
-    expect(SOCIALS).toHaveLength(0)
-    expect(node('Organization').sameAs).toBeUndefined()
+  it('publishes the confirmed profiles as clean sameAs URLs', () => {
+    expect(SOCIALS).toEqual([
+      'https://www.instagram.com/kairvenhq/',
+      'https://www.linkedin.com/company/kairven/',
+      'https://x.com/KairvenHQ',
+      'https://www.youtube.com/@kairvenhq',
+    ])
+    expect(node('Organization').sameAs).toEqual([...SOCIALS])
+    for (const profile of SOCIALS) {
+      expect(new URL(profile).search).toBe('')
+    }
   })
 
   it('keeps plan prices in the homepage graph, not in the shared identity node', () => {

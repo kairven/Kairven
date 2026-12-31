@@ -599,15 +599,23 @@ export const CONTACT = {
 } as const
 
 /**
- * Verified profiles for `sameAs`, the field that lets a search engine confirm
- * that the entity on this site is the same entity it already knows.
+ * User-confirmed profiles for `sameAs`, the field that lets a search engine
+ * confirm that the entity on this site is the same entity it already knows.
  *
- * Empty on purpose. `sameAs` is reconciled against the page it points at: an
- * invented `linkedin.com/company/kairven` either 404s or lands on a different
- * company, and both are worse than omitting the field. Add the URL the day the
- * profile exists — the JSON-LD picks it up on the next build.
+ * Keep one profile list for both JSON-LD and visible footer links. URLs are
+ * canonical and have no tracking parameters. Profiles are added only after
+ * their destinations have been confirmed; unverified Pinterest/Tumblr
+ * destinations are deliberately not guessed.
  */
-export const SOCIALS = [] as const
+export const SOCIAL_PROFILES = [
+  {name: 'Instagram', url: 'https://www.instagram.com/kairvenhq/'},
+  {name: 'LinkedIn', url: 'https://www.linkedin.com/company/kairven/'},
+  {name: 'X', url: 'https://x.com/KairvenHQ'},
+  {name: 'YouTube', url: 'https://www.youtube.com/@kairvenhq'},
+] as const
+
+/** URLs consumed by Organization.sameAs in src/data/schema.ts. */
+export const SOCIALS = SOCIAL_PROFILES.map((profile) => profile.url)
 
 /**
  * What the business sells, in the words a buyer searches with.

@@ -1,5 +1,5 @@
 import {ArrowUpRight, MessageCircle, Phone} from 'lucide-react'
-import {NAV_LINKS, PAGE_ROUTES, SITE, whatsappLink} from '@/data/content'
+import {NAV_LINKS, PAGE_ROUTES, SITE, SOCIAL_PROFILES, whatsappLink} from '@/data/content'
 import {useAppStore} from '@/lib/store'
 import {Logo} from './Navbar'
 
@@ -112,6 +112,19 @@ export function Footer() {
             >
               {SITE.url.replace(/^https?:\/\//, '')}
             </a>
+            <nav aria-label="Kairven social profiles" className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+              {SOCIAL_PROFILES.map((profile) => (
+                <a
+                  key={profile.url}
+                  href={profile.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-fit text-[0.78rem] text-text-muted transition-colors hover:text-text-primary"
+                >
+                  {profile.name}
+                </a>
+              ))}
+            </nav>
             <address className="mt-2 text-[0.78rem] leading-relaxed text-text-muted/70 not-italic">
               {SITE.locality}, {SITE.region}
               <br />
