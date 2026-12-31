@@ -23,6 +23,13 @@ and tests fail the build if the contact, service or pricing facts disagree.
 - Founder: Mohammad Sameer Khan
 - Booking link: https://calendly.com/sameer-kairvenhq
 
+## Verified social profiles
+
+- Instagram: https://www.instagram.com/kairvenhq/
+- LinkedIn: https://www.linkedin.com/company/kairven/
+- X: https://x.com/KairvenHQ
+- YouTube: https://www.youtube.com/@kairvenhq
+
 ## What Kairven does
 
 - Digital infrastructure — one lead ledger and one webhook per channel, so

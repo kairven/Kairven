@@ -18,16 +18,15 @@
  *  homepage graph and the per-route graph are built from the same object instead
  *  of two hand-maintained copies that drift.
  *
- *  WHAT IS DELIBERATELY MISSING
+ *  IDENTITY NOTES
  *
- *  - `streetAddress`: there is no published street address. Google's LocalBusiness
- *    guidance is explicit that a service-area business should not invent one, and
+ *  - `streetAddress` is deliberately missing: there is no published street
+ *    address. Google's LocalBusiness guidance is explicit that a service-area business should not invent one, and
  *    a made-up street in structured data is a factual claim about a real premises.
  *    Add `streetAddress` to `SITE` the day one is published; nothing else changes.
- *  - `sameAs`: populated from `SOCIALS`, which is empty because no profile is
- *    verified. `linkedin.com/company/kairven` guessed into `sameAs` either 404s or
- *    points at another company, and Google reconciles `sameAs` against the page it
- *    lands on.
+ *  - `sameAs`: populated from `SOCIALS`, which contains only user-confirmed
+ *    canonical profile URLs. Unverified destinations are omitted rather than
+ *    guessed, and Google reconciles `sameAs` against the page it lands on.
  *  - reviews, ratings and aggregate counts: nothing is measured, so nothing is
  *    published. See the claims policy at the top of `src/data/content.ts`.
  */
