@@ -28,7 +28,7 @@ const HOME = DOCUMENTS[0]
 export const HTML_TOKENS = {
   SITE_NAME: SITE.name,
   // The homepage document's title and description live in src/data/pages.ts with
-  // the other nine. They used to be literals here and there, which meant the
+  // the other published routes. They used to be literals here and there, which meant the
   // <title> a crawler saw and the one scripts/prerender.mjs wrote could disagree.
   HOME_TITLE: HOME.title,
   HOME_DESCRIPTION: HOME.description,

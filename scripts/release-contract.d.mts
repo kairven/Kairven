@@ -22,6 +22,7 @@ export type ReleaseInput = {
 export function readLinkHref(html: string, rel: string): string
 export function readMetaContent(html: string, key: string): string
 export function readSitemapLocs(xml: string): string[]
+export function checkNotFoundDocument(html: string): ReleaseCheck
 export function canonicalForPath(site: string, path: string): string
 export function findUnresolvedTokens(html: string): string[]
 export function assertRelease(input: ReleaseInput): {ok: boolean; checks: ReleaseCheck[]}

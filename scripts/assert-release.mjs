@@ -12,8 +12,8 @@
  * Why this exists: Cloudflare Pages builds whichever branch the project names
  * as production. If that branch predates the domain cutover, the build is
  * internally consistent — canonical, sitemap and robots all agree — and it
- * uploads cleanly, replacing a ten-URL site with a three-URL one, on a host the
- * document does not name. Nothing in the upload reports an error.
+ * uploads cleanly, replacing the published route set with a smaller one on a host
+ * the document does not name. Nothing in the upload reports an error.
  *
  * `PRODUCTION_URL` is the external anchor that makes that impossible: it names
  * the domain the artefact is about to be served from, and the build must agree.
@@ -23,7 +23,7 @@
  */
 import {existsSync, readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
-import {assertRelease} from './release-contract.mjs'
+import {assertRelease, checkNotFoundDocument} from './release-contract.mjs'
 
 const root = process.cwd()
 const read = (file) => readFileSync(resolve(root, file), 'utf8')
@@ -38,7 +38,7 @@ function readSiteUrl() {
   return match[1]
 }
 
-let html, sitemap, robots, llms
+let html, sitemap, robots, llms, notFound
 try {
   html = read('dist/index.html')
   sitemap = read('dist/sitemap.xml')
@@ -47,6 +47,12 @@ try {
 } catch {
   console.error('assert-release: dist/ is not built — run `npm run build` first.')
   process.exit(1)
+}
+
+try {
+  notFound = read('dist/404.html')
+} catch {
+  notFound = ''
 }
 
 const productionUrl = (process.env.PRODUCTION_URL ?? '').trim()
@@ -86,6 +92,7 @@ const llmsCheck = {
   ok: llms.startsWith('# ') && llms.length > 400,
   detail: llms.trim() ? `${llms.length} bytes, one H1` : 'dist/llms.txt is empty',
 }
+const notFoundCheck = checkNotFoundDocument(notFound)
 
 const result = assertRelease({
   html,
@@ -97,7 +104,7 @@ const result = assertRelease({
   documents,
 })
 
-for (const {label, ok, detail} of [...result.checks, llmsCheck]) {
+for (const {label, ok, detail} of [...result.checks, llmsCheck, notFoundCheck]) {
   console.log(`${ok ? '✓' : '✗'} ${label} — ${detail}`)
 }
 
@@ -108,8 +115,8 @@ if (!productionUrl) {
   )
 }
 
-if (!result.ok || !llmsCheck.ok) {
-  const failed = [...result.checks, llmsCheck].filter((c) => !c.ok).length
+if (!result.ok || !llmsCheck.ok || !notFoundCheck.ok) {
+  const failed = [...result.checks, llmsCheck, notFoundCheck].filter((c) => !c.ok).length
   console.error(`\nassert-release: ${failed} check(s) failed — refusing to publish.`)
   process.exit(1)
 }

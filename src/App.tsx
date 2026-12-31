@@ -7,7 +7,7 @@ import {TrustStrip} from './components/TrustStrip'
 import {SignalSystem} from './components/SignalSystem'
 import {Verticals} from './components/Verticals'
 import {SandboxDemo} from './components/SandboxDemo'
-import {AuditModal} from './components/AuditModal'
+import {LazyAuditModal} from './components/LazyAuditModal'
 import {ScrollProgress} from './components/ScrollProgress'
 import {Faq} from './components/Faq'
 import {PAGE_ROUTES, type PageRoute} from './data/content'
@@ -49,11 +49,9 @@ type Route = 'home' | 'privacy' | 'terms' | 'industries' | PageRoute
 /**
  * Static routes, no router dependency.
  *
- * Every route is served by the same index.html (`_redirects` lists them
- * explicitly, then falls back), so the path is read here and rendered
- * client-side. Ten URLs exist because the domain already had ten indexed pages
- * before this build: replacing them with a single-page site would have turned
- * /services, /pricing and /audit — all priority 0.9 — into soft-404s.
+ * Each published route has its own prerendered document. The path is read here
+ * so the same tree can hydrate that document client-side; it is not an SPA
+ * fallback. Unknown paths are not mapped to the homepage.
  */
 function currentRoute(): Route {
   if (typeof window === 'undefined') return 'home'
@@ -71,7 +69,7 @@ function currentRoute(): Route {
  * every route instead of per branch.
  *
  * It used to be mounted only in the home branch, which silently broke the CTA on
- * the other nine documents: `openAudit()` flipped store state and nothing was
+ * the other published documents: `openAudit()` flipped store state and nothing was
  * listening, so the diagnostic button did nothing on `/pricing`, `/contact`,
  * `/audit` and every industry page. A modal that only exists on the homepage is
  * a modal that does not exist.
@@ -163,7 +161,7 @@ export default function App() {
       {/* One modal, every route. Its open state lives in the store, so the
           triggers in the navbar, footer, pricing cards and industry CTAs all
           resolve to the same instance. */}
-      <AuditModal />
+      <LazyAuditModal />
     </>
   )
 }

@@ -1,70 +1,22 @@
 /**
- * Pages middleware — runs before every Function and every request for an asset.
+ * Pages middleware — canonical host and API-safe pass-through.
  *
- * One job now: send the `www` host to the canonical apex (see `server/www.ts`
- * for why this cannot be a `_redirects` rule — Pages requires a rule's source to
- * be a file path, so a host-level source is silently ignored).
+ * `redirectFor` implements the www-to-apex rule (301 for GET/HEAD, 308 for other
+ * methods). Its pure logic is unit-tested; DNS, dashboard host routing and the
+ * live redirect still require a post-deploy probe.
  *
- * Everything else is `context.next()`: the asset layer answers, and a miss is a
- * real 404.
+ * Document requests always go through `context.next()`; this file does not
+ * synthesise an SPA shell. The build emits `dist/404.html` as a noindex error
+ * document, but the Pages project's build-output/404 and SPA-fallback settings
+ * must still be checked in the dashboard and with a live unknown-path probe.
  *
- * WHY THE SHELL FALLBACK IS GONE
+ * API misses are the exception: an empty or HTML 404 is converted to a JSON
+ * 404, while an existing JSON error and every non-404 response pass through.
+ * Document responses are never rewritten, preserving their status and headers.
  *
- * This file used to synthesise the SPA shell for an unknown *document* path. That
- * existed because the ten routes had no documents of their own — every one of them
- * was `/index.html` behind a rewrite, so a deep link had nothing to resolve to.
- *
- * `scripts/prerender.mjs` now writes a document per route, so the reason is gone.
- * What the fallback had become was worse than the gap it filled: it served the
- * complete homepage — 118 KB of real copy, headings and prices — under any URL a
- * crawler or a scraper invented, with a 200 on it. An unbounded duplicate of the
- * best page on the site is not a soft-404; it is a duplicate-content surface that
- * grows with every invented URL.
- *
- * WHAT REMOVING IT DID **NOT** FIX — corrected by measurement, 16 Dec
- *
- * The obvious reading, written here first and wrong, was that deleting this branch
- * would turn an unknown path into a 404 on production. It did not. Measured after
- * the deploy, on a path that had never been requested before (so not a cached
- * response), production still answered `/zzz-*` with the full homepage while all
- * ten documents kept serving correctly.
- *
- * That result rules out every file in this repository: `_redirects` was reduced to
- * comments, this branch is gone, and the remaining Function only calls
- * `context.next()`. The cause is `not_found_handling: Single Page App` on the Pages
- * project — one dashboard switch, no code change, and nothing a commit can do about
- * it. `scripts/check-live.mjs` now probes for it on every deploy so it cannot be
- * forgotten; see `scripts/live-assessment.mjs` for why that check warns rather than
- * fails.
- *
- * Kept as a comment because the deleted code was reasonable, was reviewed twice,
- * and was still wrong about its own effect — the next person deserves the
- * correction rather than the confident version.
- *
- * WHAT WAS DELIBERATELY KEPT
- *
- * `context.next()` still runs first, and there is no request inspection at all.
- * The earlier version that inspected `Accept` was a security regression waiting to
- * happen: `_headers` attach to **static asset responses**, so answering `/` in
- * middleware converts it into a Function response and strips CSP, HSTS,
- * `Referrer-Policy`, `X-Content-Type-Options` and the HTML cache-control from every
- * page at once, with nothing red to show for it.
- *
- * The `/api` exclusion went with the fallback — there is no longer a branch that can
- * put HTML where JSON is expected — but `tests/middleware.test.ts` keeps asserting
- * the JSON content type on API misses, and `tests/content.test.ts` asserts this file
- * contains no documented fallback. Both are guards against this code coming back,
- * not descriptions of the code that is here.
- *
- * COST, stated where someone will find it at 23:50 UTC: a root `_middleware.ts` puts
- * every request on the Functions path, billed against the Workers Free
- * 100,000-requests/day allowance. `public/_routes.json` keeps `/assets/*`,
- * `/fonts/*` and the icons off it, so a page view costs one invocation rather than
- * a dozen — modelled from the request count, not measured; see brief §0.4.
- * Production has `fail_open: true`, so on exhaustion assets keep serving.
- *
- * The endgame is to delete this file: once the `www` redirect exists as a
- * zone-level rule, nothing here has a job, and `_routes.json` narrows to `/api/*`.
+ * `_headers` do not apply to Function responses. The API guard therefore sets
+ * its own safe headers. Local `wrangler pages dev` results are emulator evidence
+ * only, not proof of production host routing or project settings.
  */
 import {redirectFor} from '../server/www'
 
@@ -83,6 +35,26 @@ export const onRequest = async (context: MiddlewareContext): Promise<Response> =
     })
   }
 
-  // Everything else belongs to the asset layer, including its 404s.
-  return context.next()
+  const response = await context.next()
+  const pathname = new URL(context.request.url).pathname
+  const isApi = pathname === '/api' || pathname.startsWith('/api/')
+
+  // A missing API route must remain machine-readable even when the asset layer
+  // or a project-level SPA fallback returns an empty/HTML 404. Do not touch
+  // document responses: their static headers and real 404 status stay intact.
+  if (isApi && response.status === 404) {
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
+    if (!contentType.includes('application/json')) {
+      return new Response(JSON.stringify({error: 'Not found.'}), {
+        status: 404,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        },
+      })
+    }
+  }
+
+  return response
 }

@@ -32,6 +32,8 @@ export type Env = {
   KAIRVEN_WA_TEMPLATE_LANG?: string
   /** Extra allowed origins, comma separated (preview deploys, custom domains). */
   KAIRVEN_ALLOWED_ORIGINS?: string
+  /** Opt in only on a known trusted proxy; Cloudflare's header is always preferred. */
+  KAIRVEN_TRUST_PROXY_HEADERS?: string
 }
 
 export type WaitUntilCtx = {waitUntil(promise: Promise<unknown>): void}
@@ -62,12 +64,21 @@ export type AuditInput = {
   answers?: string
 }
 
+const API_RESPONSE_HEADERS = {
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+} as const
+
+const IDEMPOTENCY_TTL_MS = 10 * 60_000
+const MAX_IDEMPOTENCY_ENTRIES = 1_000
+const IDEMPOTENCY_KEY_MAX = 128
+
 const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
+      ...API_RESPONSE_HEADERS,
       ...extraHeaders,
     },
   })
@@ -132,6 +143,19 @@ export function normaliseNumber(value: string | undefined): string {
   return (value ?? '').replace(/[^\d]/g, '')
 }
 
+/**
+ * Validate a configured WhatsApp destination without rejecting common formatted
+ * input such as `+91 73989 48772`. E.164 numbers are at most 15 digits; the lower
+ * bound rejects placeholders and accidental short values.
+ */
+export function isValidPhoneNumber(value: string | undefined): boolean {
+  if (!value) return false
+  const trimmed = value.trim()
+  if (!/^[+\d\s().-]+$/.test(trimmed) || /[\r\n]/.test(trimmed)) return false
+  const digits = normaliseNumber(trimmed)
+  return digits.length >= 8 && digits.length <= 15
+}
+
 export function buildMessage(input: AuditInput): string {
   const lines = [
     'New audit request',
@@ -153,19 +177,19 @@ export function buildWaLink(number: string, input: AuditInput): string {
 // Origin / CSRF
 // ---------------------------------------------------------------------------
 
-function allowedHosts(request: Request, env: Env): Set<string> {
-  const hosts = new Set<string>([new URL(request.url).host])
+function allowedOrigins(request: Request, env: Env): Set<string> {
+  const origins = new Set<string>([new URL(request.url).origin])
   for (const entry of (env.KAIRVEN_ALLOWED_ORIGINS ?? '').split(',')) {
     const trimmed = entry.trim()
     if (!trimmed) continue
     try {
-      hosts.add(new URL(trimmed).host)
+      origins.add(new URL(trimmed).origin)
     } catch {
       // A malformed entry in configuration must not take the endpoint down.
       console.warn('[route-to-whatsapp] ignoring malformed KAIRVEN_ALLOWED_ORIGINS entry')
     }
   }
-  return hosts
+  return origins
 }
 
 export type OriginVerdict = 'ok' | 'cross-origin' | 'malformed'
@@ -184,17 +208,35 @@ export type OriginVerdict = 'ok' | 'cross-origin' | 'malformed'
  * speed-bump — never an access control. Rate limiting is what caps abuse.
  */
 export function checkOrigin(request: Request, env: Env): OriginVerdict {
+  // Fetch metadata is defence in depth for browser requests whose Origin header
+  // was stripped by a privacy proxy. It is not a substitute for the exact
+  // origin comparison below, and non-browser clients may omit both headers.
+  const fetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase()
+  if (fetchSite === 'cross-site' || fetchSite === 'same-site') return 'cross-origin'
+
   const origin = request.headers.get('origin')
   if (!origin) return 'ok'
 
-  let host: string
+  let parsed: URL
   try {
-    host = new URL(origin).host
+    parsed = new URL(origin)
   } catch {
     return 'malformed'
   }
-  if (!host) return 'malformed'
-  return allowedHosts(request, env).has(host) ? 'ok' : 'cross-origin'
+  // Only HTTP(S) origins can participate in a same-origin browser request.
+  // In particular, Origin: null and file: URLs must never become allowed.
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return 'malformed'
+  return allowedOrigins(request, env).has(parsed.origin) ? 'ok' : 'cross-origin'
+}
+
+/**
+ * RFC 8470 replay signal. Cloudflare adds `Early-Data: 1` when it forwards a
+ * request received through 0-RTT. Treat every present value as unsafe: an
+ * intermediary must not be able to downgrade the signal with another value.
+ * The caller answers 425 so the client can retry after a full handshake.
+ */
+export function isEarlyData(request: Request): boolean {
+  return request.headers.has('early-data')
 }
 
 // ---------------------------------------------------------------------------
@@ -222,9 +264,16 @@ function sweep(now: number) {
   }
 }
 
-export function clientIp(request: Request): string | null {
-  const direct = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-real-ip')
-  if (direct) return direct.trim()
+export function clientIp(request: Request, env: Env = {}): string | null {
+  // Cloudflare sets this header at the edge. Never let a client-supplied
+  // forwarding header override it, and do not trust X-Real-IP/X-Forwarded-For
+  // on a direct public origin: either can be chosen by the requester.
+  const cloudflareIp = request.headers.get('cf-connecting-ip')?.trim()
+  if (cloudflareIp) return cloudflareIp
+  if (env.KAIRVEN_TRUST_PROXY_HEADERS !== 'true') return null
+
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp
   const forwarded = request.headers.get('x-forwarded-for')
   if (forwarded) return forwarded.split(',')[0]!.trim()
   return null
@@ -232,8 +281,8 @@ export function clientIp(request: Request): string | null {
 
 export type RateVerdict = {allowed: true} | {allowed: false; retryAfter: number}
 
-export function checkRateLimit(request: Request, now = Date.now()): RateVerdict {
-  const ip = clientIp(request)
+export function checkRateLimit(request: Request, now = Date.now(), env: Env = {}): RateVerdict {
+  const ip = clientIp(request, env)
   // No reliable client identity: skip rather than punish every visitor behind
   // a shared "unknown" bucket. Deployments behind Cloudflare always send
   // cf-connecting-ip, and Vercel/Netlify send x-forwarded-for.
@@ -291,16 +340,23 @@ export async function notifyOwner(
   const token = env.KAIRVEN_WA_TOKEN
   const phoneId = env.KAIRVEN_WA_PHONE_ID
   const template = env.KAIRVEN_WA_TEMPLATE
-  const number = normaliseNumber(env.KAIRVEN_WHATSAPP_NUMBER)
-  const to = normaliseNumber(env.KAIRVEN_WA_NOTIFY_TO) || number
+  const destination = env.KAIRVEN_WA_NOTIFY_TO || env.KAIRVEN_WHATSAPP_NUMBER
+  const to = normaliseNumber(destination)
 
   if (!token || !phoneId) return {sent: false, reason: 'cloud-api-not-configured'}
-  if (!to) return {sent: false, reason: 'no-destination'}
+  if (!isValidPhoneNumber(env.KAIRVEN_WHATSAPP_NUMBER) || !isValidPhoneNumber(destination)) {
+    return {sent: false, reason: 'invalid-destination'}
+  }
+  if (!/^\d{6,20}$/.test(phoneId)) return {sent: false, reason: 'invalid-phone-id'}
   if (!template) {
     console.warn(
       `[route-to-whatsapp] ${requestId} Cloud API credentials set without KAIRVEN_WA_TEMPLATE — skipping owner notification (Meta rejects free-form text outside the 24h window)`,
     )
     return {sent: false, reason: 'no-template'}
+  }
+  if (!/^[A-Za-z0-9_]+$/.test(template)) return {sent: false, reason: 'invalid-template'}
+  if (!/^[A-Za-z0-9_-]+$/.test(env.KAIRVEN_WA_TEMPLATE_LANG || 'en')) {
+    return {sent: false, reason: 'invalid-template-language'}
   }
 
   const body = JSON.stringify({
@@ -363,38 +419,145 @@ function requestId(): string {
 
 async function readJson(request: Request): Promise<unknown> {
   const declared = Number(request.headers.get('content-length') ?? '0')
-  if (declared > MAX_BODY_BYTES) throw new RangeError('body-too-large')
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) throw new RangeError('body-too-large')
 
-  const text = await request.text()
-  if (text.length > MAX_BODY_BYTES) throw new RangeError('body-too-large')
-  return JSON.parse(text)
+  // Read incrementally so a request without a trustworthy Content-Length cannot
+  // make the isolate buffer an unbounded body before the byte check runs.
+  if (!request.body) return JSON.parse('')
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const {done, value} = await reader.read()
+      if (done) break
+      if (!value) continue
+      total += value.byteLength
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        throw new RangeError('body-too-large')
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  // Fatal decoding prevents invalid UTF-8 from being silently replaced with
+  // U+FFFD and then accepted as a different, valid JSON string.
+  return JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes))
 }
 
-export async function handleAuditPost(
-  request: Request,
-  env: Env,
-  ctx?: WaitUntilCtx,
-): Promise<Response> {
-  const id = requestId()
-  const trailers = {'x-request-id': id}
+type CachedAuditResponse = {
+  fingerprint: string
+  status: number
+  body: string | null
+  headers: Record<string, string>
+  expiresAt: number
+}
 
-  const origin = checkOrigin(request, env)
-  if (origin !== 'ok') {
-    console.warn(`[route-to-whatsapp] ${id} rejected origin (${origin})`)
-    return json({error: 'Origin not allowed.'}, 403, trailers)
+type PendingAuditResponse = {fingerprint: string; promise: Promise<CachedAuditResponse>}
+
+// These maps are an isolate-local defence in depth, not a durable exactly-once
+// store. The browser key makes retries safe within an isolate; a shared durable
+// store is still required if exactly-once delivery across isolates is a hard
+// requirement. Both maps are bounded so an attacker cannot grow them forever.
+const idempotencyCache = new Map<string, CachedAuditResponse>()
+const idempotencyPending = new Map<string, PendingAuditResponse>()
+
+function sweepIdempotency(now = Date.now()) {
+  for (const [key, entry] of idempotencyCache) {
+    if (entry.expiresAt <= now) idempotencyCache.delete(key)
   }
+  while (idempotencyCache.size > MAX_IDEMPOTENCY_ENTRIES) {
+    const oldest = idempotencyCache.keys().next().value as string | undefined
+    if (oldest === undefined) break
+    idempotencyCache.delete(oldest)
+  }
+}
 
-  let body: unknown
-  try {
-    body = await readJson(request)
-  } catch (err) {
-    const tooLarge = err instanceof RangeError
-    return json(
-      {error: tooLarge ? 'That request was too large.' : 'Invalid JSON body.'},
-      tooLarge ? 413 : 400,
-      trailers,
+/** Test seam for the isolate-local idempotency state. */
+export function __resetIdempotency() {
+  idempotencyCache.clear()
+  idempotencyPending.clear()
+}
+
+function readIdempotencyKey(request: Request): string | null | undefined {
+  const raw = request.headers.get('idempotency-key')
+  if (raw === null) return null
+  const key = raw.trim()
+  // Visible ASCII keeps the key safe in logs and bounded in memory. UUIDs and
+  // the browser-generated keys below easily satisfy this contract.
+  if (!key || key.length > IDEMPOTENCY_KEY_MAX || !/^[\x20-\x7e]+$/.test(key)) return undefined
+  return key
+}
+
+function canonicalJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalJson)
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, canonicalJson(record[key])]),
     )
   }
+  return value
+}
+
+function bodyFingerprint(body: unknown): string {
+  return JSON.stringify(canonicalJson(body)) ?? 'null'
+}
+
+function idempotencyScope(request: Request, env: Env, key: string): string {
+  // Scope keys to the destination and client identity. A key guessed by one
+  // visitor must not replay another visitor's response on a shared origin.
+  const ip = clientIp(request, env) ?? 'unknown'
+  return JSON.stringify([new URL(request.url).origin, ip, key])
+}
+
+async function snapshotResponse(response: Response, fingerprint: string): Promise<CachedAuditResponse> {
+  const headers: Record<string, string> = {}
+  for (const name of ['content-type', 'cache-control', 'x-content-type-options', 'retry-after']) {
+    const value = response.headers.get(name)
+    if (value) headers[name] = value
+  }
+  return {
+    fingerprint,
+    status: response.status,
+    body: response.status === 204 ? null : await response.text(),
+    headers,
+    expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
+  }
+}
+
+function responseFromSnapshot(snapshot: CachedAuditResponse, id: string): Response {
+  return new Response(snapshot.body, {
+    status: snapshot.status,
+    headers: {...snapshot.headers, 'x-request-id': id},
+  })
+}
+
+function idempotencyConflict(id: string): Response {
+  return json({error: 'Idempotency key was already used for a different request.'}, 409, {
+    'x-request-id': id,
+  })
+}
+
+async function processAuditPost(
+  request: Request,
+  env: Env,
+  ctx: WaitUntilCtx | undefined,
+  id: string,
+  body: unknown,
+): Promise<Response> {
+  const trailers = {'x-request-id': id}
 
   // Honeypot: a real browser leaves this empty. Answer 204 and do nothing so
   // automation gets no feedback about which control caught it.
@@ -402,7 +565,7 @@ export async function handleAuditPost(
     const trap = (body as Record<string, unknown>).company_website as string
     if (trap.trim() !== '') {
       console.info(`[route-to-whatsapp] ${id} honeypot tripped`)
-      return new Response(null, {status: 204, headers: trailers})
+      return new Response(null, {status: 204, headers: {...trailers, ...API_RESPONSE_HEADERS}})
     }
   }
 
@@ -411,7 +574,7 @@ export async function handleAuditPost(
     return json({error: 'Name, business and biggest leak are all required.'}, 422, trailers)
   }
 
-  const rate = checkRateLimit(request)
+  const rate = checkRateLimit(request, Date.now(), env)
   if (!rate.allowed) {
     return json(
       {error: 'Too many requests. Please try again in a few minutes, or email us.'},
@@ -421,9 +584,9 @@ export async function handleAuditPost(
   }
 
   const number = normaliseNumber(env.KAIRVEN_WHATSAPP_NUMBER)
-  if (!number) {
+  if (!isValidPhoneNumber(env.KAIRVEN_WHATSAPP_NUMBER)) {
     console.error(
-      `[route-to-whatsapp] ${id} KAIRVEN_WHATSAPP_NUMBER is not configured — set it with: npx wrangler pages secret put KAIRVEN_WHATSAPP_NUMBER --project-name kairven`,
+      `[route-to-whatsapp] ${id} KAIRVEN_WHATSAPP_NUMBER must be a valid E.164-style phone number (8–15 digits).`,
     )
     return json({error: 'Routing is not configured yet.'}, 503, trailers)
   }
@@ -439,14 +602,107 @@ export async function handleAuditPost(
 
   console.info(`[route-to-whatsapp] ${id} routed`, {source: input.source})
 
-  // No PII is echoed back: the browser already holds what the user typed.
+  // The destination is the only response field; no transcript is returned.
   return json({redirect: buildWaLink(number, input)}, 200, trailers)
+}
+
+export async function handleAuditPost(
+  request: Request,
+  env: Env,
+  ctx?: WaitUntilCtx,
+): Promise<Response> {
+  const id = requestId()
+  const trailers = {'x-request-id': id}
+
+  if (isEarlyData(request)) {
+    console.warn(`[route-to-whatsapp] ${id} rejected replayable early data`)
+    return json({error: 'Retry after the TLS handshake completes.'}, 425, trailers)
+  }
+
+  const origin = checkOrigin(request, env)
+  if (origin !== 'ok') {
+    console.warn(`[route-to-whatsapp] ${id} rejected origin (${origin})`)
+    return json({error: 'Origin not allowed.'}, 403, trailers)
+  }
+
+  const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+  if (contentType && contentType !== 'application/json' && !contentType.endsWith('+json')) {
+    return json({error: 'Expected a JSON request body.'}, 415, trailers)
+  }
+
+  let body: unknown
+  try {
+    body = await readJson(request)
+  } catch (err) {
+    const tooLarge = err instanceof RangeError
+    return json(
+      {error: tooLarge ? 'That request was too large.' : 'Invalid JSON body.'},
+      tooLarge ? 413 : 400,
+      trailers,
+    )
+  }
+
+  const key = readIdempotencyKey(request)
+  if (key === undefined) {
+    return json({error: 'Invalid Idempotency-Key header.'}, 400, trailers)
+  }
+
+  // Requests without a key retain the existing API behavior. The browser sends
+  // a key, and clients that need replay protection can opt in explicitly.
+  if (key === null) return processAuditPost(request, env, ctx, id, body)
+
+  const fingerprint = bodyFingerprint(body)
+  const scope = idempotencyScope(request, env, key)
+  const now = Date.now()
+  sweepIdempotency(now)
+
+  const cached = idempotencyCache.get(scope)
+  if (cached) {
+    if (cached.fingerprint !== fingerprint) return idempotencyConflict(id)
+    return responseFromSnapshot(cached, id)
+  }
+
+  const pending = idempotencyPending.get(scope)
+  if (pending) {
+    if (pending.fingerprint !== fingerprint) return idempotencyConflict(id)
+    const snapshot = await pending.promise
+    return responseFromSnapshot(snapshot, id)
+  }
+
+  const promise = (async (): Promise<CachedAuditResponse> => {
+    try {
+      const response = await processAuditPost(request, env, ctx, id, body)
+      const snapshot = await snapshotResponse(response, fingerprint)
+      // Do not pin transient configuration, validation, or rate-limit errors in
+      // the cache. A later retry may succeed after the underlying issue clears.
+      if (response.status === 200 || response.status === 204) {
+        idempotencyCache.set(scope, snapshot)
+        sweepIdempotency(now)
+      }
+      return snapshot
+    } catch (err) {
+      console.error(`[route-to-whatsapp] ${id} idempotent processing failed`, err)
+      return snapshotResponse(json({error: 'Unable to process request.'}, 500, trailers), fingerprint)
+    }
+  })()
+  idempotencyPending.set(scope, {fingerprint, promise})
+
+  try {
+    const snapshot = await promise
+    return responseFromSnapshot(snapshot, id)
+  } finally {
+    if (idempotencyPending.get(scope)?.promise === promise) idempotencyPending.delete(scope)
+  }
 }
 
 /** GET/HEAD must not hint at the number. */
 export function methodNotAllowed(allow = 'POST'): Response {
   return new Response(JSON.stringify({error: 'Method not allowed.'}), {
     status: 405,
-    headers: {'content-type': 'application/json; charset=utf-8', allow, 'cache-control': 'no-store'},
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      allow,
+      ...API_RESPONSE_HEADERS,
+    },
   })
 }

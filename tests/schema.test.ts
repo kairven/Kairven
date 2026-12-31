@@ -85,7 +85,7 @@ describe('generated JSON-LD', () => {
   })
 
   it('keeps plan prices in the homepage graph, not in the shared identity node', () => {
-    // `organizationNode()` ships on all ten routes; `makesOffer` is home-only, so the
+    // `organizationNode()` ships on every published route; `makesOffer` is home-only, so the
     // shared builder must not carry a price a page never shows.
     expect(JSON.stringify(organizationNode())).not.toContain('makesOffer')
     expect(node('Organization').makesOffer).toBeTruthy()
@@ -147,5 +147,25 @@ describe('generated JSON-LD', () => {
 describe('claims gate', () => {
   it('passes on the committed copy', () => {
     expect(findClaimProblems()).toEqual([])
+  })
+
+  it('scans published collections that are not used by the homepage schema', () => {
+    const problems = findClaimProblems({
+      VERTICALS: [{changes: ['[UNVERIFIED]']}],
+      WORK_ITEMS: [{blurb: '[UNVERIFIED]'}],
+      INDUSTRIES: {example: {faqs: [{a: '[UNVERIFIED]'}]}},
+    })
+    expect(problems).toContain('Unverified claim marker at content.VERTICALS[0].changes[0]')
+    expect(problems).toContain('Unverified claim marker at content.WORK_ITEMS[0].blurb')
+    expect(problems).toContain('Unverified claim marker at content.INDUSTRIES.example.faqs[0].a')
+  })
+
+  it('scans hardcoded published component copy', () => {
+    const problems = findClaimProblems(
+      {},
+      {'src/components/Hero.tsx': '<p>[UNVERIFIED]</p>', 'index.html': '<p>verified</p>'},
+    )
+    expect(problems).toContain('Unverified claim marker at src/components/Hero.tsx')
+    expect(problems).not.toContain('Unverified claim marker at index.html')
   })
 })

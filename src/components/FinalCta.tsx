@@ -35,7 +35,7 @@ export function FinalCta() {
         <Reveal delay={0.12}>
           <p className="mx-auto mt-6 max-w-xl text-[1rem] leading-relaxed text-text-muted">
             Four questions score your capture, response and follow-up path in about twenty seconds.
-            We reply with the two changes that would recover the most bookings.
+            We reply with two priorities to review.
           </p>
         </Reveal>
 
@@ -85,7 +85,7 @@ export function FinalCta() {
 
         <Reveal delay={0.24}>
           <p className="mt-7 font-mono text-[0.66rem] tracking-[0.08em] text-text-muted/60 uppercase">
-            No sales call required · Replies from {SITE.locality}, usually same day
+            No sales call required · Diagnostic requests are reviewed by a person
           </p>
         </Reveal>
       </div>

@@ -104,8 +104,8 @@ const clickByText = (needle) => {
 }
 
 const opened = clickByText('Free diagnostic')
-await new Promise((r) => setTimeout(r, 400))
-let dialog = doc.querySelector('[role="dialog"]')
+const openedDialog = opened ? await waitFor(() => doc.querySelector('[role="dialog"]'), 8000) : null
+let dialog = openedDialog
 
 check('audit modal opens', opened && !!dialog)
 check('scorecard asks four questions', dialog?.querySelectorAll('fieldset').length === 4)
@@ -120,10 +120,20 @@ for (const fieldset of [...(dialog?.querySelectorAll('fieldset') ?? [])]) {
   const options = [...fieldset.querySelectorAll('button')]
   options[options.length - 1]?.dispatchEvent(new home.window.MouseEvent('click', {bubbles: true}))
 }
-await new Promise((r) => setTimeout(r, 250))
+await waitFor(
+  () =>
+    [...(dialog?.querySelectorAll('fieldset') ?? [])].every((fieldset) =>
+      fieldset.querySelector('button[aria-pressed="true"]'),
+    ),
+  8000,
+)
+await waitFor(
+  () => [...doc.querySelectorAll('button')].some((button) => /see my leak score/i.test(button.textContent ?? '')),
+  8000,
+)
 
 const advanced = clickByText('leak score')
-await new Promise((r) => setTimeout(r, 250))
+await waitFor(() => doc.getElementById('audit-name'), 8000)
 dialog = doc.querySelector('[role="dialog"]')
 
 check('scorecard advances to the request step', advanced && !!dialog)
@@ -244,8 +254,7 @@ try {
 }
 
 // ------------------------------------------------------------ sub-pages
-// The domain had ten indexed URLs before this build. Each one must render its
-// own page, not the homepage behind a 200.
+// Every published route must render its own page, not the homepage behind a 200.
 const workPage = await mountPage('http://localhost:5173/work')
 await ready(workPage)
 const workText = workPage.doc.body.textContent ?? ''
@@ -319,7 +328,7 @@ for (const [slug, headline, question] of [
 }
 
 // The diagnostic used to mount only inside the home branch of `App`, so the
-// "Free diagnostic" button in the navbar did nothing on the other nine
+// "Free diagnostic" button in the navbar did nothing on the other published
 // documents: it set store state and nothing was listening. A click that opens
 // nothing is a dead CTA, and nothing was asserting a sub-page click before this.
 const pricingPage = await mountPage('http://localhost:5173/pricing')
@@ -328,7 +337,7 @@ const openDiagnostic = [...pricingPage.doc.querySelectorAll('button')].find((but
   /free diagnostic/i.test(button.textContent ?? ''),
 )
 openDiagnostic?.dispatchEvent(new pricingPage.doc.defaultView.MouseEvent('click', {bubbles: true}))
-await new Promise((resolve) => setTimeout(resolve, 80))
+await waitFor(() => pricingPage.doc.querySelector('[role="dialog"]'), 8000)
 check(
   'the diagnostic opens from a sub-page, not just the homepage',
   !!pricingPage.doc.querySelector('[role="dialog"]'),
@@ -411,8 +420,8 @@ try {
 
 
 // ------------------------------------------------- prerendered documents
-// Every SEO statement about this build rests on these ten files, so they are
-// read from disk rather than rendered here. A document that only exists after
+// Every SEO statement about this build rests on these published files, so they
+// are read from disk rather than rendered here. A document that only exists after
 // JavaScript runs is the thing the prerenderer was added to remove — asserting
 // it by mounting would pass against the broken build too.
 //

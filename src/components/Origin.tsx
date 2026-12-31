@@ -26,12 +26,12 @@ const PROCESS = [
   {
     icon: ShieldCheck,
     title: 'What we actually change',
-    body: 'Capture every channel, answer inside a minute, write the booking into your real calendar, then follow up on the same graph. Nothing here is a website redesign — it is the plumbing under one.',
+    body: 'Capture every configured channel, target a first reply within a minute when automation is available, write the booking into your real calendar, then follow up on the same graph. Nothing here is a website redesign — it is the plumbing under one.',
   },
   {
     icon: FileCheck2,
     title: 'What we publish',
-    body: 'Client outcomes only with written permission, always with the measurement window attached. Ask for references in the diagnostic and you get the last two deployments, unfiltered.',
+    body: 'Client outcomes only with written permission, always with the measurement window attached. Ask for references in the diagnostic and you get references with their measurement windows attached.',
   },
 ]
 
@@ -58,19 +58,14 @@ export function Origin() {
             <Reveal delay={0.08}>
               <div className="mt-7 space-y-4 text-[0.94rem] leading-relaxed text-text-muted">
                 <p>
-                  Kairven started with a family clinic in Kanpur. Excellent doctors, fifteen years
-                  of goodwill, and a WhatsApp inbox with 400 unread messages. A competitor with
-                  half the experience and a working booking flow was quietly taking the evening
-                  enquiries — because someone answered in nine seconds.
-                </p>
-                <p>
-                  The fix was never a prettier website. It was infrastructure: capture every
-                  channel, qualify in under a second, book against real availability, and remember
-                  everyone. That’s what we build.
+                  Kairven started with a family clinic in Kanpur. The problem was not a lack of
+                  goodwill; it was an enquiry path that depended on whoever happened to be free.
+                  The fix was infrastructure: capture every configured channel, qualify against
+                  explicit rules, book against real availability, and remember everyone.
                 </p>
                 <p className="text-text-primary/90">
-                  We take three new deployments a quarter. Not scarcity theatre — a real limit on
-                  how many front desks we can QA properly.
+                  Current deployment capacity and QA scope are confirmed in the diagnostic rather
+                  than presented as a measured client result.
                 </p>
               </div>
             </Reveal>

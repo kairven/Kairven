@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
   assertRelease,
+  checkNotFoundDocument,
   findUnresolvedTokens,
   readLinkHref,
   readMetaContent,
@@ -164,6 +165,28 @@ describe('release contract', () => {
     const result = assertRelease({...goodBuild(), expectedSha: 'deadbeef'})
     expect(labels(result)).toEqual(['build is the commit being deployed'])
     expect(failed(result)[0].detail).toBe('stamp 1310ca6 vs commit deadbee')
+  })
+})
+
+describe('the dedicated 404 document', () => {
+  const errorDocument =
+    '<!doctype html><html><head><meta name="robots" content="noindex, follow"></head><body><h1>Not found</h1></body></html>'
+
+  it('accepts a useful noindex error page without a canonical', () => {
+    expect(checkNotFoundDocument(errorDocument).ok).toBe(true)
+  })
+
+  it('fails when the error document is missing', () => {
+    expect(checkNotFoundDocument('').ok).toBe(false)
+  })
+
+  it('fails when the error page is indexable or claims a route canonical', () => {
+    expect(checkNotFoundDocument(errorDocument.replace('noindex, follow', 'index, follow')).ok).toBe(false)
+    expect(
+      checkNotFoundDocument(
+        errorDocument.replace('</head>', '<link rel="canonical" href="https://kairvenhq.com/"></head>'),
+      ).ok,
+    ).toBe(false)
   })
 })
 

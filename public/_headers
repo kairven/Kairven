@@ -57,7 +57,8 @@
   Cache-Control: max-age=0, must-revalidate
 
 # NOTE: _headers does not apply to Pages Function responses. The API route sets
-# its own cache-control: no-store and x-request-id on the Response object.
+# its own cache-control: no-store and x-content-type-options: nosniff; handler
+# responses also carry x-request-id.
 /api/*
   Cache-Control: no-store
   X-Content-Type-Options: nosniff

@@ -2,16 +2,16 @@
 
 > Kairven builds and operates the revenue operations engine behind clinics and
 > home-service businesses: an AI front desk, one lead ledger, and search
-> visibility, run as one managed system. An enquiry at 11:40pm is answered at
-> 11:41pm, with real calendar availability, instead of being found the next
-> morning.
+> visibility, run as one managed system. The design target is a first response
+> within a minute when the configured automation and calendar are available,
+> rather than an enquiry waiting until morning.
 
 Canonical site: https://kairvenhq.com
 Contact: sameer@kairvenhq.com · +91 73989 48772 (phone and WhatsApp)
 
 This file exists so that an assistant answering a question about Kairven quotes
-the business instead of guessing at it. It is generated from the same facts as
-the pages, and a test fails the build if the two disagree.
+the business instead of guessing at it. It restates the same facts as the pages,
+and tests fail the build if the contact, service or pricing facts disagree.
 
 ## Company
 
@@ -31,14 +31,14 @@ the pages, and a test fails the build if the two disagree.
 - Web & funnel engineering — landing pages, booking paths and diagnostic funnels
   that hand a qualified enquiry to the front desk, rather than a form that emails
   nobody.
-- SEO / AEO / GEO — structured data, answer-shaped copy and entity markup, so the
-  business is the cited answer when the question is asked in Google, ChatGPT or
-  Perplexity. (AEO = answer engine optimization. GEO = generative engine
-  optimization.)
-- 60-second lead response — every inbound touchpoint answered inside a minute at
-  any hour, with live calendar availability.
-- Custom CRM & RevOps systems — pipeline, attribution and follow-up that make the
-  rest measurable, with source-level reporting per booked appointment.
+- SEO / AEO / GEO — structured data, answer-shaped copy and entity markup, giving
+  search and AI systems consistent information to evaluate. (AEO = answer engine
+  optimization. GEO = generative engine optimization.)
+- Targeted fast lead response — design target: a first response within a minute
+  when the configured automation and calendar are available; ambiguous or unsafe
+  enquiries go to a person.
+- CRM pipeline & ledger integration — connect pipeline, attribution and follow-up
+  with explicit stop rules, within the scope confirmed in the written engagement.
 
 ## Who it is for
 
@@ -58,11 +58,12 @@ tracks, so the same lead is sold to twice and attributed to nobody.
 
 Monthly, in INR, published on /pricing with the one-time setup for each plan:
 
-- Signal — ₹24,000/mo. One channel, AI front desk, calendar sync.
-- Autonomous — ₹56,000/mo. All channels, CRM pipeline and ledger, review and
-  reactivation automation, SEO/GEO maintenance.
-- Compound — ₹1,18,000/mo. Up to six locations with split routing, custom intent
-  graph, dedicated automation engineer.
+- Signal — ₹24,000/mo, plus ₹18,000 one-time setup. One channel, AI front desk,
+  calendar sync.
+- Autonomous — ₹56,000/mo, plus ₹32,000 one-time setup. All channels, CRM
+  pipeline and ledger, review and reactivation automation, SEO/GEO maintenance.
+- Compound — ₹1,18,000/mo; setup scoped per site. Up to six locations with split
+  routing, custom intent graph, dedicated automation engineer.
 
 ## Pages
 
@@ -80,7 +81,7 @@ Monthly, in INR, published on /pricing with the one-time setup for each plan:
 - [Clinics & dental](https://kairvenhq.com/industries/clinics-dental) — appointments,
   recall and the clinical questions the front desk must not answer.
 - [Home services & HVAC](https://kairvenhq.com/industries/home-services-hvac) — hazard
-  calls, dispatch windows and quote follow-up that stops at three attempts.
+  calls, dispatch windows and quote follow-up with explicit stop rules.
 - [Coaching](https://kairvenhq.com/industries/coaching) — enrolment calls, no-show rules
   and the outcome claims the system will not make.
 - [Privacy](https://kairvenhq.com/privacy) — what is collected, under India's DPDP Act.

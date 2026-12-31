@@ -72,7 +72,7 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
     leak: {
       heading: 'What the leak looks like from inside the clinic',
       body: [
-        'A patient finds you on Google after dinner, sends a WhatsApp with a photo of a chipped tooth, and waits. By morning they have booked with the practice that answered at 11:41pm. The enquiry was never lost — it was answered late, which is the same outcome with better paperwork.',
+        'A patient finds you on Google after dinner, sends a WhatsApp with a photo of a chipped tooth, and waits. A delayed reply can lose the enquiry; the system is designed to capture it and offer real availability when the configured automation and calendar are available.',
         'The second half is quieter. Missed calls while the chair is occupied, messages that arrive on Instagram instead of WhatsApp, and reminders that go out from memory on a busy Tuesday. None of these look like a problem on any single day, and all of them are the same problem: the enquiry path runs on whoever is free.',
       ],
     },
@@ -136,7 +136,7 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
       },
       {
         q: 'What happens to a message sent at 11:47pm?',
-        a: 'It is captured, checked against the service list and answered with real availability inside a minute. If it is outside what the rules can safely handle, it is queued for staff in the morning with the original text and the reason it was held — it is not answered with a guess.',
+        a: 'It is captured and checked against the service list. The design target is a first response within a minute when the configured automation and calendar are available; unsafe or ambiguous messages are queued for staff with the original text and the reason they were held.',
       },
     ],
   },
@@ -155,7 +155,7 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
       heading: 'What the leak looks like from inside the van',
       body: [
         'The crew is on site, the office is closed, and the phone is in a pocket on silent. The enquiry does not wait: it goes to the next contractor, and the job is gone before anyone listens to the message. Nothing about this is a marketing problem — the demand arrived, and the business was unreachable for forty minutes.',
-        'The slower leak is the quote. A visit happens, an estimate is promised, and the follow-up depends on whether the week went well. Two of every five quotes are never chased, and nobody can say which two.',
+        'The slower leak is the quote. A visit happens, an estimate is promised, and follow-up depends on whether the week went well. Quotes can be missed when nobody owns the chase, and the record does not show which ones were followed up.',
       ],
     },
     workflow: [
@@ -237,7 +237,7 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
       heading: 'What the leak looks like from inside the programme',
       body: [
         'Someone watches a reel at 11pm, sends "fees?" on Instagram, and goes to sleep. The reply lands at 10am the next day, by which time three other programmes have answered. The enquiry was real; the window was nine hours wide.',
-        'The second leak is qualification. Half the DMs are people who cannot attend the cohort dates or cannot afford the programme, and answering them one at a time is how a founder loses a day and still has an empty roster.',
+        'The second leak is qualification. Some DMs come from people who cannot attend the cohort dates or cannot afford the programme, and answering them one at a time can consume the day without filling the roster.',
       ],
     },
     workflow: [

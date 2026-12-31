@@ -22,6 +22,13 @@ const PAIN_POINTS = [
 
 const MAILTO = `mailto:${SITE.email}?subject=${encodeURIComponent('Audit request')}`
 
+function newIdempotencyKey(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
+  // Older browsers still get a unique retry token; the server validates its
+  // shape and rate-limits the endpoint independently of key secrecy.
+  return `audit_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`
+}
+
 /**
  * Opening a vertical's CTA pre-fills the leak description in that vertical's
  * words. Most people leave a free-text box blank; giving them a true sentence
@@ -40,7 +47,7 @@ function band(score: number) {
       label: 'High leak',
       tone: 'text-red-300',
       bar: 'bg-red-400/70',
-      copy: 'The enquiry path is running on memory and goodwill. Two of these four are usually recoverable inside a week.',
+      copy: 'The enquiry path is running on memory and goodwill. The audit prioritises the highest-weight gaps for human review.',
     }
   if (score >= 34)
     return {
@@ -83,6 +90,9 @@ export function AuditModal() {
   const [step, setStep] = useState<Step>('questions')
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const abortRef = useRef<AbortController | null>(null)
+  const submittingRef = useRef(false)
+  const idempotencyKeyRef = useRef<string | null>(null)
+  const idempotencyPayloadRef = useRef<string | null>(null)
   const firstFieldRef = useRef<HTMLInputElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
 
@@ -125,6 +135,11 @@ export function AuditModal() {
 
   const onOpenChange = (next: boolean) => {
     if (next) return
+    abortRef.current?.abort()
+    abortRef.current = null
+    submittingRef.current = false
+    idempotencyKeyRef.current = null
+    idempotencyPayloadRef.current = null
     closeAudit()
     setStatus('idle')
     setError(null)
@@ -138,7 +153,9 @@ export function AuditModal() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!valid || status === 'sending') return
+    // The ref closes the gap between two clicks before React renders `sending`.
+    if (!valid || submittingRef.current) return
+    submittingRef.current = true
 
     abortRef.current?.abort()
     const controller = new AbortController()
@@ -147,40 +164,73 @@ export function AuditModal() {
     setStatus('sending')
     setError(null)
 
-    // Open the tab NOW, inside the click gesture. Opening it after `await`
-    // (which the previous version did, 700 ms later) is outside the user
-    // activation window and every popup blocker drops it.
-    const pending = window.open('', '_blank')
-    if (pending) {
-      pending.opener = null
-      pending.document.write(
-        '<title>Opening WhatsApp…</title><body style="margin:0;background:#050507"></body>',
+    let pending: Window | null = null
+    try {
+      // Open the tab NOW, inside the click gesture. Opening it after `await`
+      // is outside the user activation window and popup blockers drop it.
+      pending = window.open('', '_blank')
+      if (pending) {
+        pending.opener = null
+        pending.document.write(
+          '<title>Opening WhatsApp…</title><body style="margin:0;background:#050507"></body>',
+        )
+      }
+
+      const payload: AuditPayload = {
+        name: form.name.trim(),
+        business: form.business.trim(),
+        painPoint: form.painPoint.trim(),
+        source: intent ?? 'unknown',
+        company_website: '',
+        ...(answeredCount ? {score, answers: summariseAnswers(answers)} : {}),
+      }
+      const payloadFingerprint = JSON.stringify(payload)
+      if (
+        !idempotencyKeyRef.current ||
+        idempotencyPayloadRef.current !== payloadFingerprint
+      ) {
+        idempotencyKeyRef.current = newIdempotencyKey()
+        idempotencyPayloadRef.current = payloadFingerprint
+      }
+
+      const result = await requestAuditRoute(
+        payload,
+        controller.signal,
+        idempotencyKeyRef.current ?? undefined,
       )
-    }
+      // A close/restart may have started a newer submission while this one was
+      // in flight. Its result must not overwrite the newer dialog state.
+      if (abortRef.current !== controller) return
 
-    const payload: AuditPayload = {
-      name: form.name.trim(),
-      business: form.business.trim(),
-      painPoint: form.painPoint.trim(),
-      source: intent ?? 'unknown',
-      company_website: '',
-      ...(answeredCount ? {score, answers: summariseAnswers(answers)} : {}),
-    }
-
-    const result = await requestAuditRoute(payload, controller.signal)
-
-    if (result.ok) {
-      setRedirect(result.redirect)
-      setStatus('done')
-      if (pending && !pending.closed) pending.location.replace(result.redirect)
-    } else {
-      pending?.close()
-      setError(result.message)
-      setStatus('error')
+      if (result.ok) {
+        setRedirect(result.redirect)
+        setStatus('done')
+        if (pending && !pending.closed) pending.location.replace(result.redirect)
+      } else {
+        pending?.close()
+        setError(result.message)
+        setStatus('error')
+      }
+    } catch {
+      if (abortRef.current === controller) {
+        pending?.close()
+        setError('Network error — check your connection and retry.')
+        setStatus('error')
+      }
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null
+        submittingRef.current = false
+      }
     }
   }
 
   const restart = () => {
+    abortRef.current?.abort()
+    abortRef.current = null
+    submittingRef.current = false
+    idempotencyKeyRef.current = null
+    idempotencyPayloadRef.current = null
     setStatus('idle')
     setAnswers({})
     setStep('questions')
@@ -409,7 +459,7 @@ export function AuditModal() {
                 className="mt-2 max-w-sm text-[0.86rem] leading-relaxed text-text-muted"
               >
                 Three fields. You’ll get a written audit of your capture, response and follow-up
-                path — and the two changes that would recover the most bookings.
+                path — and two priorities to review.
               </Dialog.Description>
 
               <form onSubmit={submit} className="mt-6 space-y-4">

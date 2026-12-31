@@ -1,13 +1,16 @@
 import {ArrowLeft} from 'lucide-react'
 import {CONTACT, SITE} from '@/data/content'
+import {Navbar} from './Navbar'
+import {Footer} from './Footer'
 
 /**
  * Privacy notice and terms.
  *
  * These are real pages, not a modal: a notice has to be linkable, citable and
  * readable before someone submits a form. The content describes what this
- * codebase actually does — three form fields, a source tag, a rate-limit bucket
- * keyed by IP, no cookies from the diagnostic endpoint, Google Tag Manager for
+ * codebase actually does — three form fields, a source tag, per-IP rate-limit
+ * buckets and a bounded idempotency cache, no cookies from the diagnostic
+ * endpoint, Google Tag Manager for
  * site measurement, and delivery via WhatsApp.
  *
  * If the implementation changes (analytics, CRM sync, email marketing), this
@@ -22,7 +25,9 @@ export type LegalKind = 'privacy' | 'terms'
 
 export function Legal({kind}: {kind: LegalKind}) {
   return (
-    <main id="main" className="relative pt-28 pb-24" tabIndex={-1}>
+    <>
+      <Navbar />
+      <main id="main" className="relative pt-28 pb-24" tabIndex={-1}>
       <div className="shell max-w-3xl">
         <a
           href="/"
@@ -43,7 +48,9 @@ export function Legal({kind}: {kind: LegalKind}) {
           {kind === 'privacy' ? <Privacy /> : <Terms />}
         </div>
       </div>
-    </main>
+      </main>
+      <Footer />
+    </>
   )
 }
 
@@ -93,24 +100,32 @@ function Privacy() {
           or similarly significant effects, and our reply is written by a person.
         </p>
         <p>
-          We record the IP address of the request for a few minutes, solely to rate-limit abuse of the
-          endpoint; the diagnostic endpoint does not set cookies. Separately, this site loads Google
-          Tag Manager. Google and the tags configured in that container may
-          set cookies or similar identifiers and process page-view, device and usage data for analytics
-          or advertising. The container configuration determines which tags run and how Google retains
-          their data. The site itself does not load session recorders or third-party fonts; any resources
-          loaded by GTM tags are controlled by the container.
+          The diagnostic endpoint keeps per-IP rate-limit buckets in memory (burst and 24-hour
+          sustained windows). When the browser supplies an Idempotency-Key, it also keeps a bounded
+          cache of the returned routing response for up to 10 minutes to suppress duplicate
+          submissions; that response contains the details needed to construct the WhatsApp link.
+          These controls are best-effort, per runtime isolate, and can remain until cleanup or
+          restart. They are not analytics logs or a durable database. The diagnostic endpoint does
+          not set cookies. Separately, this site loads Google Tag Manager. Google and the tags
+          configured in that container may set cookies or similar identifiers and process page-view,
+          device and usage data for analytics or advertising. The container configuration determines
+          which tags run and how Google retains their data. The site itself does not load session
+          recorders or third-party fonts; any resources loaded by GTM tags are controlled by the
+          container.
         </p>
       </Section>
 
       <Section title="Where it goes">
         <p>
           The form is sent to our own server, which returns a WhatsApp link your browser opens. The
-          message you send lands in our WhatsApp Business inbox, operated by Meta Platforms, so its
-          content is also processed by WhatsApp under its own terms. Our site and the endpoint are
-          hosted by Cloudflare. Google Tag Manager is a separate provider; data processed through it or
-          its configured tags is handled under the relevant provider’s privacy terms. If we work together,
-          project details move into our CRM.
+          endpoint does not write the submitted fields to a database. The message you choose to send
+          lands in our WhatsApp Business inbox, operated by Meta Platforms, so its content is also
+          processed by WhatsApp under its own terms. If owner notification is configured, the endpoint
+          may also send the sanitised name, business, problem and source to Meta’s WhatsApp Cloud API.
+          The returned WhatsApp link can also include the diagnostic score and answer summary when
+          those were supplied. Our site and the endpoint are hosted by Cloudflare. Google Tag Manager is a separate provider;
+          data processed through it or its configured tags is handled under the relevant provider’s
+          privacy terms. If we work together, project details move into our CRM.
         </p>
         <p>
           We do not sell the details submitted through the diagnostic form, we do not rent lists, and we
@@ -124,27 +139,27 @@ function Privacy() {
         <p>
           {SITE.name} operates from India and works with clients in India, the Gulf, the United
           Kingdom, the European Union, Australia and North America. Meta, Google and Cloudflare may
-          process the data described above outside your country, including in the United States. Where a
-          transfer requires safeguards, we rely on the provider’s standard contractual clauses and
-          equivalent transfer terms. You can ask us which providers are involved at any time.
+          process the data described above outside your country, including in the United States. You
+          can ask us which providers and transfer safeguards apply to a request; this draft does not
+          assert that a particular safeguard has been implemented.
         </p>
       </Section>
 
       <Section title="Why we hold it, and for how long">
         <p>
-          We use the diagnostic form details only to reply to your request, prepare the audit you asked for,
-          and follow up on that conversation. If we do not go on to work together, the request and the
-          conversation are deleted within 24 months. If we do work together, the engagement agreement
-          sets the retention period for project records, and statutory retention rules for invoices
-          apply.
+          The endpoint does not retain a separate database copy of the diagnostic fields. The bounded
+          idempotency cache described above is a short-lived abuse-control copy, not a database or a
+          retention schedule for the conversation. Any WhatsApp conversation or owner-notification
+          record is handled by the relevant provider or business inbox under its own processes. If we
+          work together, the engagement agreement sets the retention period for project records, and
+          statutory retention rules for invoices apply. You can ask us to delete a request or
+          conversation through the contact channel above.
         </p>
         <p>
-          Our lawful bases for the diagnostic form are: <strong>consent</strong>, given by submitting the form (DPDP Act;
-          UK/EU GDPR Article 6(1)(a)); our <strong>legitimate interests</strong> in answering a
-          business enquiry and in preventing abuse of the endpoint (GDPR Article 6(1)(f)); and, where
-          we are already in a contract with you, performance of that contract (Article 6(1)(b)). You
-          can withdraw consent at any time by emailing us, without affecting processing already
-          carried out.
+          This draft describes the processing above for counsel review. It does not itself establish
+          a lawful basis or compliance with the DPDP Act, GDPR/UK GDPR, the Australian Privacy Act or
+          CCPA/CPRA. Counsel must confirm the applicable bases, notices and transfer safeguards before
+          this notice is treated as final.
         </p>
       </Section>
 
@@ -192,9 +207,11 @@ function Privacy() {
 
       <Section title="Security">
         <p>
-          The form posts to a server-side endpoint over HTTPS. The destination WhatsApp number is held
-          as a server secret and is never included in the site’s JavaScript bundle; the link is
-          generated per request. Access to enquiries is limited to the people who answer them.
+          The form posts to a server-side endpoint over HTTPS. The endpoint reads its routing
+          destination from server configuration. The public business phone and WhatsApp number is
+          intentionally published in the site’s contact links; it is not a secret. The endpoint does
+          not write submitted fields to a database. Access to enquiries is limited to the people who
+          answer them.
         </p>
       </Section>
 
@@ -208,8 +225,8 @@ function Privacy() {
 
       <Section title="Changes">
         <p>
-          If this notice changes materially we update the date at the top of the page. Continued use
-          of the diagnostic form after a change means you accept the updated notice.
+          If this notice changes materially we update the date at the top of the page. Questions about
+          a change can be sent to the contact address above.
         </p>
         <p className="font-mono text-[0.72rem] leading-relaxed tracking-[0.02em] text-text-muted/60">
           Draft pending counsel review. This notice describes what the code actually does — fields,

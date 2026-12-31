@@ -127,8 +127,8 @@ export const ARCH_PANELS = [
     id: 'ingress',
     eyebrow: 'Layer 01',
     title: 'Ingress',
-    body: 'A single normalising gateway. WhatsApp Cloud API, missed-call webhooks, forms and DMs are mapped to one canonical lead object with source, timestamp and intent — no duplicate records, no source ambiguity.',
-    points: ['Signature-verified webhooks', 'Idempotent writes', 'Sub-90ms edge ingestion'],
+    body: 'A single normalising gateway. WhatsApp Cloud API, missed-call webhooks, forms and DMs are mapped to one canonical lead object with source, timestamp and intent; duplicate handling is configured per deployment.',
+    points: ['Configurable webhook ingestion', 'Idempotent-write design', 'Edge-normalised ingestion'],
     tools: ['WhatsApp Cloud API', 'Google Business Messages', 'Instagram DM', 'Missed-call webhooks'],
   },
   {
@@ -143,9 +143,9 @@ export const ARCH_PANELS = [
     id: 'response',
     eyebrow: 'Layer 03',
     title: 'Response',
-    body: 'Replies are composed from your real availability and sent inside the platform the customer already uses, so the first response is measured in seconds rather than hours — around the clock.',
-    points: ['Live calendar read/write', 'Template + freeform fallback', 'Bilingual by default'],
-    tools: ['Google Calendar', 'Cal.com', 'WhatsApp templates', 'English + Hindi'],
+    body: 'Replies are composed from your real availability and sent inside the platform the customer already uses. The design target is a first response in seconds when the configured automation and calendar are available; delivery depends on the channel and any human handoff.',
+    points: ['Live calendar read/write', 'Template + freeform fallback', 'Human handoff on ambiguity'],
+    tools: ['Google Calendar', 'Cal.com', 'WhatsApp templates'],
   },
   {
     id: 'ledger',
@@ -165,7 +165,7 @@ export const COMPARISON = [
   {
     dimension: 'First response time',
     before: 'Hours later, or the next morning',
-    after: 'Inside a minute, any hour',
+    after: 'Target: inside a minute when automation is available',
   },
   {
     dimension: 'After-hours enquiries',
@@ -185,7 +185,7 @@ export const COMPARISON = [
   {
     dimension: 'Search presence',
     before: 'Unclaimed profile, no reviews strategy',
-    after: 'Structured data, reviews, AI-cited answers',
+    after: 'Structured data and answer-shaped content',
   },
   {
     dimension: 'Attribution',
@@ -259,7 +259,7 @@ export const FAQS = [
   },
   {
     q: 'How fast can the AI front desk be live?',
-    a: 'A single-location deployment typically goes live within 10 to 14 working days from kickoff. That window covers WhatsApp Business API verification, calendar mapping, intent-graph configuration and a scripted QA pass before anything is connected to real customers.',
+    a: 'The deployment window is confirmed in the diagnostic after channel verification, calendar mapping and QA scope are known. Nothing is connected to real customers before the scripted QA pass.',
   },
   {
     q: 'Does the AI talk to customers without a human?',
@@ -271,7 +271,7 @@ export const FAQS = [
   },
   {
     q: 'What happens in the free diagnostic?',
-    a: 'You share your name, business and the single biggest leak in your lead flow. Kairven responds with a concrete audit of your capture, response and follow-up path, plus the two changes that would recover the most bookings. No obligation to continue.',
+    a: 'You share your name, business and the single biggest leak in your lead flow. Kairven responds with a concrete audit of your capture, response and follow-up path, plus two priorities to review. No obligation to continue.',
   },
 ] as const
 
@@ -283,10 +283,10 @@ export const FAQS = [
  * invented client average.
  */
 export const METRICS = [
-  {value: 24, prefix: '', suffix: '/7', label: 'Inbound enquiry coverage', decimals: 0},
+  {value: 24, prefix: '', suffix: '/7', label: 'Inbound coverage target', decimals: 0},
   {value: 60, prefix: '<', suffix: 's', label: 'Target first response', decimals: 0},
   {value: 1, prefix: '', suffix: '', label: 'Ledger for every lead', decimals: 0},
-  {value: 3, prefix: '', suffix: '', label: 'New deployments per quarter', decimals: 0},
+  {value: 4, prefix: '', suffix: '', label: 'Diagnostic questions', decimals: 0},
 ] as const
 
 /** Shown under the hero metrics so the numbers can never read as client averages. */
@@ -352,7 +352,7 @@ export const VERTICALS: readonly Vertical[] = [
       'A patient finds you on Google after dinner, sends a WhatsApp, and waits. By morning they have booked elsewhere. The front desk is with a patient, the phone rings out, and reminders go out from memory.',
     changes: [
       'WhatsApp, missed calls, forms and Google enquiries land in one inbox',
-      'First reply inside a minute at any hour, with real slot availability',
+      'Target first reply within a minute when automation is available, with real slot availability',
       'Reminders, reschedules and review requests run on the same graph',
     ],
     flow: [
@@ -427,7 +427,7 @@ export const PIPELINE: readonly PipelineStep[] = [
   {index: '01', title: 'Enquiry lands', detail: 'WhatsApp, missed call, form, DM or Google — one webhook, not five inboxes', stage: 'capture'},
   {index: '02', title: 'Context assembled', detail: 'Returning customer, service history, location, time of day', stage: 'capture'},
   {index: '03', title: 'Qualified', detail: 'Rule graph scores fit; ambiguous cases go to a human with context', stage: 'qualify'},
-  {index: '04', title: 'Answered', detail: 'Real availability, pricing bands and service area — in seconds', stage: 'qualify'},
+  {index: '04', title: 'Answered', detail: 'Real availability, pricing bands and service area — with human handoff on ambiguity', stage: 'qualify'},
   {index: '05', title: 'Booked', detail: 'Written back to your live calendar; both sides confirmed', stage: 'book'},
   {index: '06', title: 'Followed up', detail: 'Reminders, no-show recovery and reactivation with stop rules', stage: 'retain'},
   {index: '07', title: 'Recorded', detail: 'Every message and decision in one ledger, attributed to source', stage: 'retain'},
@@ -580,15 +580,11 @@ export const CONSOLE_LABEL =
 /* ===========================================================================
  *  The public site: kairvenhq.com
  * ===========================================================================
- *  This build is deployed to kairvenhq.com, which already served ten indexable
- *  URLs. The single-page build only had three, so a straight swap would have
- *  deleted seven pages that Google has indexed since November 2026 — including
- *  /services, /pricing and /audit at priority 0.9.
- *
- *  Every one of those paths is now a real route (see `pageRoute`), the sitemap
- *  lists all ten, and `public/_redirects` maps any legacy URL the build does not
- *  own. Losing an indexed URL on a domain move is a self-inflicted wound; this
- *  file plus the router is the dressing.
+ *  The public site has 14 indexable URLs. `DOCUMENTS`, `SITE_PATHS` and the
+ *  sitemap are kept in parity by tests; each route has its own prerendered
+ *  document. `public/_redirects` intentionally has no catch-all rewrite: an
+ *  invented URL must remain a real 404 rather than becoming a duplicate home
+ *  page. Losing an indexed URL on a domain move is a self-inflicted wound.
  */
 
 export const CONTACT = {
@@ -634,17 +630,17 @@ export const SERVICES = [
   {
     name: 'SEO / AEO / GEO',
     description:
-      'Structured data, answer-shaped copy and entity markup, so the business is the cited answer when the question is asked in Google, ChatGPT or Perplexity.',
+      'Structured data, answer-shaped copy and entity markup, giving search and AI systems consistent information to evaluate.',
   },
   {
-    name: '60-second lead response',
+    name: 'Targeted fast lead response',
     description:
-      'Every inbound touchpoint answered inside a minute at any hour, with real calendar availability — the window most local businesses lose the sale in.',
+      'Design target: a first response within a minute when the configured automation and calendar are available; ambiguous or unsafe enquiries go to a person.',
   },
   {
-    name: 'Custom CRM & RevOps systems',
+    name: 'CRM pipeline & ledger integration',
     description:
-      'Pipeline, attribution and follow-up that make the rest measurable: source-level reporting per booked appointment, with stop rules that end a sequence on reply.',
+      'Connect pipeline, attribution and follow-up with explicit stop rules, within the CRM and ledger scope confirmed in your written engagement.',
   },
 ] as const
 
@@ -698,7 +694,7 @@ export const WORK_ITEMS: readonly WorkItem[] = [
     url: 'https://kairven-automation-os.lovable.app/',
     kind: 'internal',
     blurb:
-      'The automation layer behind the 60-second lead response: an inbound lead is captured, routed and assigned before a competitor opens their inbox.',
+      'The automation layer behind the target fast lead response: an inbound lead is captured, routed and assigned for the configured response path.',
     tags: ['Lead routing', 'Workflow automation', 'CRM pipeline'],
   },
   {
