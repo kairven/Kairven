@@ -128,7 +128,8 @@ describe('the API is never a document', () => {
     const response = await context(navigate('/api/does-not-exist')).run()
 
     expect(response.status).toBe(404)
-    expect(response.headers.get('content-type')).not.toContain('text/html')
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(await response.json()).toEqual({error: 'Not found.'})
   })
 
   it('does not answer a POST to a missing API path with a document', async () => {
@@ -140,7 +141,29 @@ describe('the API is never a document', () => {
     const response = await context(request).run()
 
     expect(response.status).toBe(404)
-    expect(response.headers.get('content-type')).not.toContain('text/html')
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(await response.json()).toEqual({error: 'Not found.'})
+  })
+
+  it('converts an HTML SPA fallback on an API miss to JSON', async () => {
+    const response = await context(navigate('/api/nope'), {
+      next: () => new Response('<h1>Home</h1>', {status: 404, headers: {'content-type': 'text/html'}}),
+    }).run()
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(await response.json()).toEqual({error: 'Not found.'})
+  })
+
+  it('preserves an existing JSON API error', async () => {
+    const response = await context(navigate('/api/nope'), {
+      next: () =>
+        new Response(JSON.stringify({error: 'Specific API error'}), {
+          status: 404,
+          headers: {'content-type': 'application/json'},
+        }),
+    }).run()
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({error: 'Specific API error'})
   })
 })
 

@@ -1,15 +1,15 @@
 /**
- * The Worker entry is the thing production actually runs, so it is tested
- * directly rather than through a preview server.
+ * The optional standalone Worker adapter is tested directly rather than through
+ * a preview server. These unit tests do not establish the active custom-domain
+ * target or verify a live deployment.
  *
- * Two of these assertions have already earned their keep elsewhere in this
- * codebase: an unknown `/api/*` path must answer JSON (a 200 with the SPA shell
- * is how leads disappear without an error), and the deploy must resolve every
- * document route to `index.html` rather than a 404.
+ * An unknown `/api/*` path must answer JSON, and every published document route
+ * must resolve to its own prerendered file rather than the homepage shell.
  */
 import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
 import {API_PATH, handle, wantsHtml, type WorkerEnv} from '../src/worker'
+import {DOCUMENTS} from '../src/data/pages'
 
 const NUMBER = '917398948772'
 
@@ -76,14 +76,49 @@ describe('the worker entry', () => {
     const res = await handle(navigation('/api/anything-else'), env())
     expect(res.status).toBe(404)
     expect(res.headers.get('content-type')).toContain('application/json')
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
   })
 
-  it('serves the shell for a document route the asset layer does not have', async () => {
-    for (const path of ['/services', '/pricing', '/work', '/contact', '/privacy', '/terms']) {
-      const res = await handle(navigation(path), env())
-      expect(res.status, path).toBe(200)
-      expect(await res.text()).toContain('<div id="root">')
+  it('serves every published prerendered document when the extensionless asset is missing', async () => {
+    const files = Object.fromEntries(
+      DOCUMENTS.map((doc) => [
+        doc.path === '/' ? 'index.html' : `${doc.path.slice(1)}.html`,
+        `<!doctype html><h1>${doc.path}</h1>`,
+      ]),
+    )
+    const withDocuments = env({ASSETS: assets(files)})
+
+    for (const doc of DOCUMENTS) {
+      const res = await handle(navigation(doc.path), withDocuments)
+      expect(res.status, doc.path).toBe(200)
+      expect(await res.text(), doc.path).toContain(`<h1>${doc.path}</h1>`)
     }
+    expect(DOCUMENTS).toHaveLength(14)
+  })
+
+  it('returns a real 404 for an unknown document instead of the homepage shell', async () => {
+    const res = await handle(navigation('/zzz-path-probe-991'), env())
+    expect(res.status).toBe(404)
+    expect(await res.text()).toBe('not found')
+  })
+
+  it('normalises trailing slashes without retrying non-HTML requests', async () => {
+    const files = Object.fromEntries(
+      DOCUMENTS.map((doc) => [
+        doc.path === '/' ? 'index.html' : `${doc.path.slice(1)}.html`,
+        `<!doctype html><h1>${doc.path}</h1>`,
+      ]),
+    )
+    const withDocuments = env({ASSETS: assets(files)})
+    const slash = await handle(navigation('/services/'), withDocuments)
+    expect(slash.status).toBe(200)
+    expect(await slash.text()).toContain('<h1>/services</h1>')
+
+    const jsonRequest = new Request('https://kairvenhq.com/services', {
+      headers: {accept: 'application/json'},
+    })
+    const json = await handle(jsonRequest, withDocuments)
+    expect(json.status).toBe(404)
   })
 
   it('does not turn a non-document 404 into the shell', async () => {
@@ -109,10 +144,8 @@ describe('the worker entry', () => {
     expect(res.status).toBe(503)
   })
 /**
- * The Worker is only deployed if `wrangler.toml` says so, and the connected
- * Cloudflare build runs `wrangler deploy` with no arguments. These assertions
- * lock the four keys that made the first deploy fail — or would make it
- * "succeed" while breaking the lead form.
+ * These assertions lock only the optional standalone Worker configuration;
+ * they are not evidence of a Worker route or a live deployment.
  */
 describe('wrangler.toml', () => {
   const config = readFileSync('wrangler.toml', 'utf8')

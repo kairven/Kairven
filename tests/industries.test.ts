@@ -19,7 +19,7 @@
 import {describe, expect, it} from 'vitest'
 import {INDUSTRIES, INDUSTRY_LIST, INDUSTRY_PATHS} from '../src/data/industries'
 import {DOCUMENTS} from '../src/data/pages'
-import {SITE_PATHS} from '../src/data/content'
+import {FAQS, SITE_PATHS} from '../src/data/content'
 // Plain ESM used by the build; typed by the sibling `prerender-document.d.mts`.
 import {schemaFor} from '../scripts/prerender-document.mjs'
 
@@ -205,12 +205,24 @@ describe('the schema the prerenderer builds', () => {
     }
   })
 
+  it('publishes the shared FAQPage wherever the page renders the shared FAQ', () => {
+    for (const path of ['/pricing', '/faq']) {
+      const doc = DOCUMENTS.find((document) => document.path === path)!
+      expect(doc.faqs).toBe(FAQS)
+      const faq = nodesFor(path).find((node) => node['@type'] === 'FAQPage') as {
+        mainEntity: {name: string; acceptedAnswer: {text: string}}[]
+      }
+      expect(faq.mainEntity.map((entry) => entry.name)).toEqual(FAQS.map((item) => item.q))
+      expect(faq.mainEntity.map((entry) => entry.acceptedAnswer.text)).toEqual(FAQS.map((item) => item.a))
+    }
+  })
+
   it('publishes no FAQPage where the page shows no FAQ', () => {
     // The homepage is excluded on purpose: its graph is built by
     // `src/data/schema.ts` and injected by the Vite plugin, not by this function,
     // so `schemaFor('/')` is not the homepage a browser receives. `tests/schema.test.ts`
     // owns the homepage claim.
-    for (const path of ['/services', '/pricing', '/industries', '/privacy']) {
+    for (const path of ['/services', '/industries', '/privacy', '/work', '/about', '/contact', '/audit', '/terms']) {
       const faqPage = nodesFor(path).find((node) => node['@type'] === 'FAQPage')
       expect(faqPage, `${path} grew a FAQPage it does not render`).toBeUndefined()
     }

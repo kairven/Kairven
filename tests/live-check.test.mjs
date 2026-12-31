@@ -110,10 +110,8 @@ describe('assessLive', () => {
   })
 
   /**
-   * Route parity is the point of the cutover: ten published URLs, not three.
-   * A dropped route served by the SPA fallback still answers 200 with the shell,
-   * which is why the smoke suite renders each page — but a *missing* route (404)
-   * must fail the deploy, and this is where that is caught.
+   * Route parity: every URL in the built sitemap must answer 200. A dropped
+   * route must fail even if a project SPA fallback otherwise returns the shell.
    */
   describe('published routes', () => {
     it('passes when every route answers 200', () => {

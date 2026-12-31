@@ -43,6 +43,29 @@ export function readMetaContent(html, key) {
   return ''
 }
 
+/**
+ * The error document is deliberately not a published route: it must be a real,
+ * useful 404 body, must not be indexed, and must not claim a canonical URL.
+ */
+export function checkNotFoundDocument(html) {
+  const robots = readMetaContent(html, 'robots').toLowerCase()
+  const hasHeading = /<h1\b[^>]*>[\s\S]*?<\/h1>/i.test(html ?? '')
+  const canonical = readLinkHref(html, 'canonical')
+  const noindex = robots.split(/[,\s]+/).includes('noindex')
+  const ok = Boolean(html) && hasHeading && noindex && !canonical
+  return {
+    label: '404.html is a noindex error document',
+    ok,
+    detail: ok
+      ? 'real H1, noindex, no canonical; excluded from the 14-route manifest'
+      : !html
+        ? 'dist/404.html is missing'
+        : !hasHeading || !noindex || canonical
+          ? 'expected an H1, noindex robots meta, and no canonical'
+          : 'empty error document',
+  }
+}
+
 /** Every `<loc>` in a sitemap, in document order. */
 export function readSitemapLocs(xml) {
   return [...String(xml ?? '').matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1].trim())
@@ -130,9 +153,9 @@ export function assertRelease({
     locs.length > 0 ? `${locs.length} URLs` : 'dist/sitemap.xml has no <loc> entries',
   )
 
-  // Prerendering is what turns ten URLs into ten documents. Without it every
-  // route serves the same file with the same canonical, and a crawler reads one
-  // page with nine aliases — the condition this contract exists to prevent.
+  // Prerendering is what turns each published URL into its own document. Without
+  // it every route serves the same file with the same canonical, and a crawler
+  // reads one page under many aliases — the condition this contract prevents.
   if (documents.length) {
     const locPaths = locs
       .map((loc) => {
@@ -157,7 +180,9 @@ export function assertRelease({
     check(
       'each document names its own canonical',
       wrongCanonical.length === 0,
-      wrongCanonical.length === 0 ? 'ten self-canonical documents' : `wrong: ${wrongCanonical.join(', ')}`,
+      wrongCanonical.length === 0
+        ? `${documents.length} self-canonical documents`
+        : `wrong: ${wrongCanonical.join(', ')}`,
     )
 
     const withoutHeading = documents.filter((doc) => !/<h1\b[^>]*>[\s\S]*?<\/h1>/i.test(doc.html)).map((doc) => doc.path)

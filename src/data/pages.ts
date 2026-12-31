@@ -1,4 +1,4 @@
-import type {PageRoute} from './content'
+import {FAQS, type PageRoute} from './content'
 import {INDUSTRIES} from './industries'
 
 /**
@@ -6,11 +6,10 @@ import {INDUSTRIES} from './industries'
  *  One document per indexed route — the source the prerenderer reads
  * ============================================================================
  *
- *  Before this file existed, the site had ten URLs and one `<title>`. Every
- *  route returned the same document with the same canonical, so to a crawler —
- *  and to an answer engine, which usually does not execute JavaScript — the
- *  whole site was one page with nine aliases. That is the reason nothing ranked,
- *  not the routing.
+ *  Before per-route prerendering, the published URLs shared one `<title>` and
+ *  canonical. To a crawler — and to an answer engine, which usually does not
+ *  execute JavaScript — the site looked like one page with aliases. Each route
+ *  now has its own document instead.
  *
  *  Two different jobs live here, deliberately next to each other and nowhere
  *  else:
@@ -18,7 +17,7 @@ import {INDUSTRIES} from './industries'
  *    PAGE_META[route]  the on-page header — eyebrow, the sentence rendered as
  *                      <h1>, and the lede. Used by components/Page.tsx.
  *    DOCUMENTS         the document head — a unique <title> and a unique meta
- *                      description for all ten routes. Read by
+ *                      description for all 14 routes. Read by
  *                      scripts/prerender.mjs, which writes one file per route.
  *
  *  They are not the same string on purpose. An <h1> is written to be read at
@@ -79,14 +78,14 @@ export type Document = {
    * over, so schema and DOM cannot disagree.
    */
   faqs?: readonly {q: string; a: string}[]
-  /** `<title>`, brand-included, unique across the ten. */
+  /** `<title>`, brand-included, unique across the 14 documents. */
   title: string
-  /** Meta description. One sentence and a half, unique across the ten. */
+  /** Meta description. One sentence and a half, unique across the 14 documents. */
   description: string
 }
 
 /**
- * The ten documents. Order is the order they are written and asserted in.
+ * The 14 documents. Order is the order they are written and asserted in.
  *
  * Anything added to SITE_PATHS must be added here, and `tests/prerender.test.ts`
  * fails if the two disagree — a URL in the sitemap with no document of its own
@@ -98,7 +97,7 @@ export const DOCUMENTS: readonly Document[] = [
     path: '/',
     title: 'Kairven — AI Front Desk & Lead Infrastructure for Growing Businesses',
     description:
-      'Kairven builds the AI front desk, lead ledger and search presence that clinics and local businesses run on — so an 11:40pm enquiry becomes a booking, not a missed call.',
+      'Kairven builds AI front desks, lead ledgers and search presence for clinics and local businesses, with response-time targets tied to configured automation and calendar access.',
   },
   {
     path: '/services',
@@ -111,6 +110,7 @@ export const DOCUMENTS: readonly Document[] = [
     title: 'Pricing — three managed engagement levels | Kairven',
     description:
       'Signal, Autonomous and Compound: monthly managed systems with a written scope, priced in INR and USD. Setup fees, GST and what each level includes.',
+    faqs: FAQS,
   },
   {
     path: '/work',
@@ -141,6 +141,7 @@ export const DOCUMENTS: readonly Document[] = [
     title: 'FAQ — scope, timeline and what the AI handles | Kairven',
     description:
       'The questions that decide it: what the AI does and hands to a human, how long a deployment takes, what it costs, and what happens to your data.',
+    faqs: FAQS,
   },
   {
     path: '/privacy',

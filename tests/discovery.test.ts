@@ -47,7 +47,7 @@ describe('robots.txt', () => {
   })
 
   it('blocks nothing that should be indexed', () => {
-    // The site is ten public documents. A bare `Disallow: /` — the classic
+    // The site is 14 public documents. A bare `Disallow: /` — the classic
     // copy-paste that de-indexes a whole domain — must never appear.
     const bare = robots
       .split('\n')
@@ -59,6 +59,7 @@ describe('robots.txt', () => {
   it('advertises the sitemap on the canonical host', () => {
     expect(robots).toContain(`Sitemap: ${SITE.url}/sitemap.xml`)
   })
+
 })
 
 describe('llms.txt', () => {
@@ -84,10 +85,13 @@ describe('llms.txt', () => {
     }
   })
 
-  it('quotes the prices that PRICING publishes', () => {
+  it('quotes the prices and setup terms that PRICING publishes', () => {
     for (const plan of PRICING) {
       expect(llms, `${plan.name} is missing`).toContain(plan.name)
       expect(llms, `${plan.name} price disagrees with PRICING`).toContain(rupees(plan.inr))
+      const setupAmount = /₹[\d,]+/.exec(plan.setup)?.[0]
+      if (setupAmount) expect(llms, `${plan.name} setup disagrees with PRICING`).toContain(setupAmount)
+      else expect(llms.toLowerCase(), `${plan.name} setup disagrees with PRICING`).toContain(plan.setup.toLowerCase())
     }
   })
 
@@ -98,7 +102,8 @@ describe('llms.txt', () => {
       .map((match) => match[1]!)
       .filter((url) => url.startsWith(SITE.url))
 
-    expect(linked.length).toBeGreaterThanOrEqual(published.length)
+    expect(linked).toHaveLength(published.length)
+    expect(new Set(linked)).toEqual(new Set(published))
     for (const url of linked) {
       expect(published, `${url} is linked but not in the sitemap`).toContain(url)
     }

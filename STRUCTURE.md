@@ -6,25 +6,22 @@ counts — they drift within a week and then the document lies.
 ```
 kairven/
 ├── src/
-│   └── worker.ts                   ← Cloudflare Worker entry (the connected deploy
-│                                     target): /api/* → the handler below, and the
-│                                     SPA fallback for the ten document routes.
-│                                     An unknown /api/* path stays a JSON 404 —
-│                                     never the shell.
+│   └── worker.ts                   ← Optional standalone Worker adapter; confirm the active
+│                                     deploy target. /api/* → shared handler, with a
+│                                     known-document .html retry and JSON API 404s.
 ├── server/
 │   └── whatsapp.ts                 ← THE implementation of WhatsApp routing.
 │                                     Runtime-agnostic Request → Response. Pure
 │                                     enough to unit-test; every adapter below
 │                                     imports this file. Change routing here.
 ├── functions/
-│   ├── _middleware.ts              ← 301/308 www → apex before anything else runs.
-│   │                                 A _redirects rule cannot do this: Pages needs a
-│   │                                 file path as the source, so a host-level source
-│   │                                 is silently discarded at build time.
+│   ├── _middleware.ts              ← Canonical-host logic + pass-through; API misses
+│   │                                 stay JSON. Live www → apex and Pages 404 settings
+│   │                                 still require post-deploy probes.
 │   └── api/
-│       └── route-to-whatsapp.ts    ← Cloudflare Pages adapter (src/worker.ts is the live entry).
-│                                     Pages only compiles ./functions at the
-│                                     deploy root. Do not move this to api/.
+│       └── route-to-whatsapp.ts    ← Cloudflare Pages adapter (same core); confirm the
+│                                     active target before deploying. Pages compiles
+│                                     ./functions at the deploy root.
 ├── api/
 │   └── route-to-whatsapp.ts        ← Vercel/Netlify adapter (portability only).
 │                                     Same core import; no duplicated logic.
@@ -47,7 +44,7 @@ kairven/
 │   │   ├── HeroMetrics.tsx         ← the four numbers + the "not client averages" caption
 │   │   ├── WebGLField.tsx          ← OGL shader, lazy, DPR-capped, pauses off-screen
 │   │   ├── TrustStrip.tsx          ← CSS marquee of systems we can connect to
-│   │   ├── Page.tsx               ← shell for the nine sub-pages (/services, /work, …)
+│   │   ├── Page.tsx               ← shell for the routed content pages
 │   │   ├── Verticals.tsx          ← clinic / home services / coaching tabs, per-tab flow
 │   │   ├── SignalSystem.tsx        ← four-stage path, per-node IntersectionObserver
 │   │   ├── OpsConsole.tsx         ← seven-state path + sample workspace board (labelled)
@@ -61,6 +58,7 @@ kairven/
 │   │   ├── Footer.tsx              ← contact + legal links (/privacy, /terms)
 │   │   ├── Legal.tsx               ← privacy notice and terms (real pages)
 │   │   ├── AuditModal.tsx          ← scorecard (browser-scored) → contact → /api/route-to-whatsapp
+│   │   ├── LazyAuditModal.tsx      ← imports the dialog only after the CTA opens it
 │   │   └── ScrollProgress.tsx      ← hairline progress bar
 │   ├── data/
 │   │   └── content.ts              ← ALL copy, pricing, FAQ, SITE facts, claims, verticals,
@@ -79,15 +77,16 @@ kairven/
 │   ├── styles/
 │   │   ├── global.css              ← @theme tokens + component classes
 │   │   └── fonts.css               ← hand-written @font-face rules
-│   ├── App.tsx                     ← section order, lazy boundaries, 3 static routes
+│   ├── App.tsx                     ← route order + on-demand diagnostic modal loader
 │   ├── main.tsx                    ← entry
 │   └── vite-env.d.ts
 ├── public/
 │   ├── fonts/                      ← latin-subset woff2 (two preloaded)
 │   ├── _headers                    ← catch-all security headers + cache policy
-│   ├── _redirects                  ← /privacy, /terms, then SPA fallback
+│   ├── 404.html                    ← noindex error document; not a published route
+│   ├── _redirects                  ← intentionally no rewrite rules; documents own routes
 │   ├── robots.txt                  ← allow all + sitemap
-│   ├── sitemap.xml                 ← /, /privacy, /terms
+│   ├── sitemap.xml                 ← all 14 published routes
 │   ├── site.webmanifest            ← install metadata
 │   ├── apple-touch-icon.png        ← 180×180 (iOS ignores SVG icons)
 │   ├── og-image.jpg                ← 1200×630 social card (generated)
@@ -108,11 +107,11 @@ kairven/
 │                                     then verifies production against the commit
 ├── index.html                      ← meta, OG, font preload, noscript, schema slot
 ├── vite.config.ts                  ← alias, plugins, manualChunks
-├── vitest.config.ts                ← node environment, tests/**
+├── vitest.config.ts                ← node environment, tests/** + the Vite `@` alias
 ├── eslint.config.js                ← flat config: TS + react-hooks + jsx-a11y
 ├── tsconfig.json                   ← strict; includes src, server, functions, api, tests
-├── wrangler.toml                   ← Worker config (main + [assets] ./dist)
-├── wrangler.pages.toml             ← Pages-only config, used by `npm run deploy:pages`
+├── wrangler.toml                   ← Optional standalone Worker config (main + assets)
+├── wrangler.pages.toml             ← Pages-only config; confirm the target before deploying
 ├── .env.example                    ← every server-side variable, documented
 └── package.json
 ```

@@ -23,7 +23,7 @@ export function Faq() {
             index="09"
             label="Questions"
             title="Straight answers."
-            lede="If yours isn’t here, the diagnostic form gets you a real reply — usually same day."
+            lede="If yours isn’t here, the diagnostic form gets you a written response from a person."
           />
 
           <div className="divide-y divide-white/[0.07] border-t border-white/[0.07]">

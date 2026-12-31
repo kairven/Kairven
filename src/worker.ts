@@ -1,25 +1,14 @@
 /**
- * Worker entry — the deploy target the repository is actually connected to.
+ * Optional standalone Worker adapter.
  *
- * The Cloudflare service `kairven` is a **Worker** with static assets, not a
- * Pages project (its build check is `Workers Builds: kairven`). That is why the
- * connected build ran `wrangler deploy` and failed with "Missing entry-point to
- * Worker script or to assets directory": a Worker needs a `main` script, and the
- * configuration only carried the Pages-only `pages_build_output_dir` field.
+ * The repository also contains a Cloudflare Pages adapter. This file does not
+ * establish which target owns `kairvenhq.com`; confirm the active deployment
+ * target before publishing. When explicitly deployed as a Worker, it owns:
  *
- * So this file exists: it is the entry point, and it owns the two things the
- * static asset layer cannot do by itself —
- *
- *   1. `/api/route-to-whatsapp` → the shared, runtime-agnostic handler in
- *      `server/whatsapp.ts` (the same core the Pages and Vercel adapters use).
- *   2. The SPA fallback. Every one of the ten document routes is rendered by
- *      `src/App.tsx`, so an unknown *document* path must return `index.html`
- *      with a 200. Crucially, an unknown `/api/*` path must **not**: returning
- *      HTML where the browser expects JSON is the silent lead-loss bug this
- *      codebase has fixed twice, and it is not coming back through the fallback.
- *
- * `public/_redirects` still describes the same rules for the Pages adapter, but
- * this Worker is the source of truth for what production does.
+ *   1. `/api/route-to-whatsapp` → the shared handler in `server/whatsapp.ts`.
+ *   2. Known prerendered documents: retry only a path in `DOCUMENTS` as its own
+ *      `.html` file. Unknown paths keep their 404, and unknown `/api/*` paths
+ *      return JSON rather than the SPA shell.
  */
 import {
   handleAuditPost,
@@ -27,6 +16,7 @@ import {
   type Env,
   type WaitUntilCtx,
 } from '../server/whatsapp'
+import {documentFor} from './data/pages'
 
 export const API_PATH = '/api/route-to-whatsapp'
 
@@ -44,7 +34,11 @@ export function wantsHtml(request: Request): boolean {
 function apiNotFound(): Response {
   return new Response(JSON.stringify({error: 'Not found.'}), {
     status: 404,
-    headers: {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'},
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    },
   })
 }
 
@@ -64,13 +58,24 @@ export async function handle(
 
   const asset = await env.ASSETS.fetch(request)
 
-  // 404 on a document path means "SPA route", not "not found": /services,
-  // /pricing and the rest are client-rendered. Everything else keeps its 404.
+  // The prerenderer writes one real document per published route (for example
+  // `dist/services.html`). Some asset configurations do not resolve that
+  // extensionless URL on their own, so retry only a route in DOCUMENTS. Never
+  // fall back to index.html for an arbitrary path: that creates a 200 duplicate
+  // of the homepage under every invented URL and hides a broken route.
   if (asset.status === 404 && wantsHtml(request)) {
-    const shell = await env.ASSETS.fetch(
-      new Request(new URL('/index.html', url), {method: 'GET', headers: request.headers}),
-    )
-    if (shell.status === 200) return new Response(shell.body, shell)
+    const pathname = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname
+    const document = documentFor(pathname)
+    if (document) {
+      const documentUrl = document.path === '/' ? '/index.html' : `${document.path}.html`
+      const prerendered = await env.ASSETS.fetch(
+        new Request(new URL(documentUrl, url), {
+          method: request.method,
+          headers: request.headers,
+        }),
+      )
+      if (prerendered.status === 200) return prerendered
+    }
   }
 
   return asset

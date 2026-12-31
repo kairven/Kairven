@@ -8,9 +8,9 @@
  *  The homepage JSON-LD was built in `vite.schema-plugin.ts`. Every other route
  *  had its graph *replaced* by `scripts/prerender-document.mjs` with a `WebPage`
  *  node whose `isPartOf` pointed at `#organization` — an `@id` that no longer
- *  existed in that document. Nine of ten routes shipped a dangling reference and
- *  no organisation at all, so an answer engine reading `/services` on its own had
- *  a page belonging to an entity it could not name, at an address it could not
+ *  existed in that document. The non-home documents shipped a dangling reference
+ *  and no organisation at all, so an answer engine reading `/services` on its own
+ *  had a page belonging to an entity it could not name, at an address it could not
  *  check.
  *
  *  This module holds the identity facts that are true on every page — who the

@@ -104,7 +104,7 @@ export function SandboxDemo() {
           <div>
             <SectionHeading
               index="04"
-              label="Live sandbox"
+              label="Scripted sandbox"
               title={
                 <>
                   This is what happens at{' '}
@@ -114,7 +114,7 @@ export function SandboxDemo() {
                   .
                 </>
               }
-              lede="A real enquiry, a real conversation shape, answered in seconds — while the front desk is closed. Press play and watch the thread resolve into a confirmed booking."
+              lede="A scripted enquiry and conversation shape, replayed in seconds — no live WhatsApp connection. Press play and watch the thread resolve into a confirmed booking."
             />
 
             <div className="mt-10 grid gap-3 sm:grid-cols-2">
@@ -160,10 +160,10 @@ export function SandboxDemo() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[0.86rem] font-medium text-text-primary">
-                      Meridian Dental · Front desk
+                      Sample business · Front desk
                     </p>
                     <p className="text-[0.68rem] text-text-muted">
-                      {typing ? 'typing…' : 'online · replies instantly'}
+                      {typing ? 'typing…' : 'scripted · replay only'}
                     </p>
                   </div>
                   <span className="telemetry-tag">AI</span>
@@ -228,10 +228,10 @@ export function SandboxDemo() {
               <div className="mt-5 flex items-center justify-between rounded-xl border border-white/[0.07] bg-carbon/60 px-3.5 py-2.5">
                 <div>
                   <p className="font-mono text-[0.62rem] tracking-[0.1em] text-text-muted uppercase">
-                    Time to booking · demo
+                    Replay status
                   </p>
                   <p className="mt-0.5 text-[0.85rem] font-medium text-text-primary">
-                    {visibleCount >= CHAT_SCRIPT.length ? '4.2 seconds' : '—'}
+                    {visibleCount >= CHAT_SCRIPT.length ? 'Complete · scripted' : '—'}
                   </p>
                 </div>
                 <button

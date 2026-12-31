@@ -1,6 +1,6 @@
 # Kairven — kairvenhq.com
 
-# Everything on this site is public: ten documents, no admin area, no search
+# Everything on this site is public: 14 documents, no admin area, no search
 # results page, no user-generated content. The only path worth keeping out of a
 # crawl is /api/, which answers JSON to a POST and has nothing to index.
 #

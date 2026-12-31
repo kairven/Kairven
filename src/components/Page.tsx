@@ -16,17 +16,17 @@ import {Faq} from './Faq'
 import {FinalCta} from './FinalCta'
 
 /**
- * Every route the live domain already owns.
+ * Every published content route has its own document.
  *
- * kairvenhq.com served ten indexed URLs before this build existed. A one-page
- * replacement would have turned /services, /pricing, /audit, /work, /about,
- * /contact and /faq into soft-404s — the SPA fallback answers 200 with the
- * homepage, which is worse than a hard 404 because it is invisible.
+ * The manifest contains 14 routes, including the industry and legal pages. The
+ * content routes keep their existing URLs instead of collapsing into a one-page
+ * SPA fallback; an invented URL must remain a real 404 rather than serving a
+ * duplicate homepage.
  *
- * So the sections that already existed became pages (services = the four-layer
+ * The sections that already existed became pages (services = the four-layer
  * stack, pricing = the plans, about = the founder, faq = the objections), and
- * the two that had no equivalent — work and contact — were written here from
- * the facts already published on the domain.
+ * work and contact were written here from the facts already published on the
+ * domain.
  */
 
 function Header({route}: {route: PageRoute}) {
@@ -190,8 +190,7 @@ function ContactPanel() {
             <div>
               <dt className="mono-label">Response</dt>
               <dd className="mt-1 text-text-muted">
-                Written reply by the next working day. Enquiries sent to the WhatsApp line are
-                answered by the front desk itself.
+                Written reply by a person. WhatsApp enquiries enter the configured front-desk flow.
               </dd>
             </div>
           </dl>

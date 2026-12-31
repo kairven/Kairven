@@ -1,9 +1,9 @@
 /**
- * Prerender: the composition rules, and the invariants of the ten documents.
+ * Prerender: the composition rules, and the invariants of the published documents.
  *
  * The expensive failure this file guards against is not a crash. It is a build
- * that emits ten files which all look fine — 200, valid HTML, a title — while
- * nine of them carry the homepage's canonical and no body copy. That state is
+ * that emits files which all look fine — 200, valid HTML, a title — while some
+ * carry the homepage's canonical and no body copy. That state is
  * indistinguishable from success in a browser, invisible in a smoke test that
  * mounts the app, and it is exactly what the site shipped for months.
  */
@@ -44,11 +44,17 @@ const home = DOCUMENTS.find((doc) => doc.path === '/')!
 const compose = (doc = services, body = '<h1>One operating system</h1>') =>
   composeDocument({base: BASE, doc, body, siteUrl: SITE}) as string
 
-describe('the ten documents', () => {
+describe('the published documents', () => {
   it('covers exactly the published paths and nothing else', () => {
     // Order in DOCUMENTS is presentation; coverage is the invariant. A URL in
     // the sitemap with no document is a soft-404 with a 200 on it.
     expect([...DOCUMENTS.map((doc) => doc.path)].sort()).toEqual([...SITE_PATHS].sort())
+  })
+
+  it('keeps the dedicated 404 document outside the published route manifest', () => {
+    expect(DOCUMENTS).toHaveLength(SITE_PATHS.length)
+    expect(DOCUMENTS.some((doc) => doc.path === '/404')).toBe(false)
+    expect(SITE_PATHS).not.toContain('/404')
   })
 
   it('gives every document a unique title', () => {
@@ -164,12 +170,38 @@ describe('verifyDocument', () => {
     const problems = problemsFor((html) => html.replace('</body>', '{{SITE_URL}}</body>'))
     expect(problems.join(' ')).toContain('unresolved template token')
   })
+
+  it('rejects stale social metadata', () => {
+    const problems = problemsFor((html) =>
+      html
+        .replace(/(<meta property="og:title" content=")[^"]*(")/, '$1Stale title$2')
+        .replace(/(<meta name="twitter:description" content=")[^"]*(")/, '$1Stale description$2'),
+    )
+    expect(problems.join(' ')).toContain('og:title')
+    expect(problems.join(' ')).toContain('twitter:description')
+  })
+
+  it('rejects FAQ JSON-LD that disagrees with the visible industry copy', () => {
+    const industry = DOCUMENTS.find((doc) => doc.faqs?.length)!
+    const html = composeDocument({
+      base: BASE,
+      doc: industry,
+      body: '<h1>Industry heading</h1>',
+      siteUrl: SITE,
+    })
+    const mutated = html.replace(
+      /("acceptedAnswer":\{"@type":"Answer","text":")[^"]*(")/,
+      '$1Stale answer$2',
+    )
+    const problems = verifyDocument({html: mutated, doc: industry, siteUrl: SITE}) as string[]
+    expect(problems.join(' ')).toContain('FAQPage answer does not match')
+  })
 })
 
 describe('schemaFor', () => {
   it('publishes the organisation node it points the page at', () => {
-    // The old shape referenced `#organization` without ever defining it, so nine of
-    // ten documents carried a dangling @id. Both are asserted here because the bug
+    // The old shape referenced `#organization` without ever defining it, so the
+    // non-home documents carried a dangling @id. Both are asserted here because the bug
     // was a reference that looked correct in isolation.
     const schema = schemaFor(services, SITE, ORGANIZATION) as {'@graph': Record<string, unknown>[]}
     const ids = schema['@graph'].map((node) => node['@id'])

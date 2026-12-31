@@ -9,12 +9,16 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {
+  __resetIdempotency,
   __resetRateLimits,
   buildMessage,
   checkOrigin,
   checkRateLimit,
   clean,
+  clientIp,
   handleAuditPost,
+  isValidPhoneNumber,
+  methodNotAllowed,
   normaliseNumber,
   notifyOwner,
   sanitize,
@@ -49,14 +53,30 @@ function makeRequest({method = 'POST', origin, body = GOOD, rawBody, headers = {
   })
 }
 
+/** Build valid JSON with an exact UTF-8 byte length, including multibyte text. */
+function rawBodyOfBytes(totalBytes: number, multibyte = false): string {
+  const encoder = new TextEncoder()
+  const payload = {...GOOD, painPoint: ''}
+  const remaining = totalBytes - encoder.encode(JSON.stringify(payload)).byteLength
+  if (remaining < 3) throw new Error('test payload has no room for painPoint')
+  payload.painPoint = multibyte
+    ? 'é'.repeat(Math.floor(remaining / 2)) + (remaining % 2 ? 'x' : '')
+    : 'x'.repeat(remaining)
+  const raw = JSON.stringify(payload)
+  if (encoder.encode(raw).byteLength !== totalBytes) throw new Error('incorrect test payload length')
+  return raw
+}
+
 beforeEach(() => {
   __resetRateLimits()
+  __resetIdempotency()
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -112,6 +132,21 @@ describe('normaliseNumber', () => {
   })
 })
 
+describe('isValidPhoneNumber', () => {
+  it('accepts formatted E.164-style destinations', () => {
+    expect(isValidPhoneNumber('+91 73989 48772')).toBe(true)
+    expect(isValidPhoneNumber('917398948772')).toBe(true)
+  })
+
+  it('rejects malformed, short and over-long destinations', () => {
+    expect(isValidPhoneNumber('not-a-number')).toBe(false)
+    expect(isValidPhoneNumber('123')).toBe(false)
+    expect(isValidPhoneNumber('9'.repeat(16))).toBe(false)
+    expect(isValidPhoneNumber('919999999999\n@evil.test')).toBe(false)
+    expect(isValidPhoneNumber(undefined)).toBe(false)
+  })
+})
+
 describe('checkOrigin', () => {
   const env: Env = {}
 
@@ -147,6 +182,37 @@ describe('checkOrigin', () => {
   it('ignores malformed configuration entries instead of failing', () => {
     const request = makeRequest({origin: 'https://kairvenhq.com'})
     expect(checkOrigin(request, {KAIRVEN_ALLOWED_ORIGINS: '::::not-a-url'})).toBe('ok')
+  })
+
+  it('compares the complete origin, including a non-default port', () => {
+    expect(checkOrigin(makeRequest({origin: 'https://kairvenhq.com:444'}), env)).toBe('cross-origin')
+  })
+
+  it('rejects cross-site fetch metadata even if Origin was stripped', () => {
+    const request = makeRequest({origin: null, headers: {'sec-fetch-site': 'cross-site'}})
+    expect(checkOrigin(request, env)).toBe('cross-origin')
+  })
+
+  it('does not treat a same-site sibling origin as same-origin without Origin', () => {
+    const request = makeRequest({origin: null, headers: {'sec-fetch-site': 'same-site'}})
+    expect(checkOrigin(request, env)).toBe('cross-origin')
+  })
+})
+
+describe('client IP trust', () => {
+  it('prefers the edge-provided Cloudflare address', () => {
+    const request = makeRequest({
+      headers: {'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.99'},
+    })
+    expect(clientIp(request)).toBe('203.0.113.7')
+  })
+
+  it('does not trust spoofable forwarding headers on a direct origin', () => {
+    const request = makeRequest({
+      headers: {'cf-connecting-ip': '', 'x-forwarded-for': '198.51.100.99'},
+    })
+    expect(clientIp(request)).toBeNull()
+    expect(clientIp(request, {KAIRVEN_TRUST_PROXY_HEADERS: 'true'})).toBe('198.51.100.99')
   })
 })
 
@@ -218,6 +284,17 @@ describe('POST /api/route-to-whatsapp', () => {
     expect(res.status).toBe(400)
   })
 
+  it('415s a classic form POST instead of parsing it as JSON', async () => {
+    const res = await handleAuditPost(
+      makeRequest({
+        rawBody: 'name=Sameer&business=Meridian&painPoint=missed+calls',
+        headers: {'content-type': 'application/x-www-form-urlencoded'},
+      }),
+      ENV,
+    )
+    expect(res.status).toBe(415)
+  })
+
   it('422s when a field is missing', async () => {
     const res = await handleAuditPost(makeRequest({body: {name: 'A B'}}), ENV)
     expect(res.status).toBe(422)
@@ -225,6 +302,19 @@ describe('POST /api/route-to-whatsapp', () => {
 
   it('413s an oversized body', async () => {
     const res = await handleAuditPost(makeRequest({rawBody: 'x'.repeat(9_000)}), ENV)
+    expect(res.status).toBe(413)
+  })
+
+  it('accepts a valid JSON body exactly at the 8 KiB boundary', async () => {
+    const rawBody = rawBodyOfBytes(8 * 1024)
+    const res = await handleAuditPost(makeRequest({rawBody}), ENV)
+    expect(res.status).toBe(200)
+  })
+
+  it('enforces the limit in UTF-8 bytes rather than JavaScript characters', async () => {
+    const rawBody = rawBodyOfBytes(8 * 1024 + 1, true)
+    expect(rawBody.length).toBeLessThan(8 * 1024)
+    const res = await handleAuditPost(makeRequest({rawBody}), ENV)
     expect(res.status).toBe(413)
   })
 
@@ -257,16 +347,128 @@ describe('POST /api/route-to-whatsapp', () => {
     expect(res.status).toBe(200)
   })
 
-  it('stamps every response with a request id and no-store', async () => {
+  it('stamps every response with a request id and safe cache headers', async () => {
     const res = await handleAuditPost(makeRequest(), ENV)
     expect(res.headers.get('x-request-id')).toBeTruthy()
     expect(res.headers.get('cache-control')).toBe('no-store')
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it('applies the same headers to honeypot and method responses', async () => {
+    const honeypot = await handleAuditPost(
+      makeRequest({body: {...GOOD, company_website: 'spam.example'}}),
+      ENV,
+    )
+    const method = methodNotAllowed()
+    for (const res of [honeypot, method]) {
+      expect(res.headers.get('cache-control')).toBe('no-store')
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    }
   })
 
   it('builds a readable transcript', () => {
     expect(buildMessage({...GOOD, source: 'hero'})).toBe(
       'New audit request\nSource: hero\nName: Sameer Khan\nBusiness: Meridian Dental\nBiggest leak: We lose evening enquiries.',
     )
+  })
+})
+
+describe('replay and idempotency regressions', () => {
+  it('answers 425 to every present Early-Data header and allows a full-handshake retry', async () => {
+    for (const value of ['1', '0', '']) {
+      const replay = await handleAuditPost(makeRequest({headers: {'early-data': value}}), ENV)
+      expect(replay.status, `Early-Data: ${value}`).toBe(425)
+    }
+    const retry = await handleAuditPost(makeRequest(), ENV)
+    expect(retry.status).toBe(200)
+  })
+
+  it('rejects malformed UTF-8 instead of decoding replacement characters', async () => {
+    const bytes = new TextEncoder().encode(JSON.stringify({...GOOD, painPoint: 'é'}))
+    const index = bytes.findIndex((byte) => byte === 0xc3)
+    expect(index).toBeGreaterThanOrEqual(0)
+    bytes[index] = 0xff
+    const request = new Request(URL_UNDER_TEST, {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.7'},
+      body: bytes,
+    })
+    const res = await handleAuditPost(request, ENV)
+    expect(res.status).toBe(400)
+  })
+
+  it('rejects an over-long idempotency key without processing the lead', async () => {
+    const res = await handleAuditPost(
+      makeRequest({headers: {'idempotency-key': 'x'.repeat(129)}}),
+      ENV,
+    )
+    expect(res.status).toBe(400)
+  })
+
+  it('returns the same keyed result without consuming another rate-limit hit', async () => {
+    const headers = {'idempotency-key': 'retry-sequential-1'}
+    const first = await handleAuditPost(makeRequest({headers}), ENV)
+    const second = await handleAuditPost(makeRequest({headers}), ENV)
+    expect(first.status).toBe(200)
+    expect(second.status).toBe(200)
+    const firstBody = (await first.json()) as {redirect: string}
+    const secondBody = (await second.json()) as {redirect: string}
+    expect(secondBody.redirect).toBe(firstBody.redirect)
+    expect(second.headers.get('x-request-id')).not.toBe(first.headers.get('x-request-id'))
+
+    // A cache hit must not spend the per-IP budget a second time.
+    for (let i = 0; i < 5; i++) {
+      expect((await handleAuditPost(makeRequest({headers}), ENV)).status).toBe(200)
+    }
+    expect((await handleAuditPost(makeRequest(), ENV)).status).toBe(200)
+  })
+
+  it('rejects reuse of a key for a different payload', async () => {
+    const headers = {'idempotency-key': 'retry-conflict-1'}
+    expect((await handleAuditPost(makeRequest({headers}), ENV)).status).toBe(200)
+    const conflict = await handleAuditPost(
+      makeRequest({headers, body: {...GOOD, painPoint: 'A different request'}}),
+      ENV,
+    )
+    expect(conflict.status).toBe(409)
+  })
+
+  it('single-flights concurrent retries so Meta is notified once', async () => {
+    const fetchMock = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return new Response('{}', {status: 200})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const cloudEnv: Env = {
+      ...ENV,
+      KAIRVEN_WA_TOKEN: 'tok',
+      KAIRVEN_WA_PHONE_ID: '123456',
+      KAIRVEN_WA_TEMPLATE: 'new_audit_request',
+    }
+    const headers = {'idempotency-key': 'retry-concurrent-1'}
+    const responses = await Promise.all([
+      handleAuditPost(makeRequest({headers}), cloudEnv),
+      handleAuditPost(makeRequest({headers}), cloudEnv),
+    ])
+    expect(responses.map((res) => res.status)).toEqual([200, 200])
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('never calls Meta when the honeypot trips', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const res = await handleAuditPost(
+      makeRequest({body: {...GOOD, company_website: 'spam.example'}}),
+      {
+        ...ENV,
+        KAIRVEN_WA_TOKEN: 'tok',
+        KAIRVEN_WA_PHONE_ID: '123456',
+        KAIRVEN_WA_TEMPLATE: 'new_audit_request',
+      },
+    )
+    expect(res.status).toBe(204)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 
@@ -315,6 +517,56 @@ describe('notifyOwner (Meta Cloud API)', () => {
       fetchImpl as unknown as typeof fetch,
     )
     expect(result).toEqual({sent: false, reason: 'no-template'})
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('rejects a malformed notification destination before calling Meta', async () => {
+    const fetchImpl = vi.fn()
+    const result = await notifyOwner(
+      {...cloudEnv, KAIRVEN_WA_NOTIFY_TO: 'not-a-phone-number'},
+      input,
+      'req-invalid-destination',
+      fetchImpl as unknown as typeof fetch,
+    )
+    expect(result).toEqual({sent: false, reason: 'invalid-destination'})
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('rejects a malformed Cloud API phone ID before calling Meta', async () => {
+    const fetchImpl = vi.fn()
+    const result = await notifyOwner(
+      {...cloudEnv, KAIRVEN_WA_PHONE_ID: '../messages'},
+      input,
+      'req-invalid-phone-id',
+      fetchImpl as unknown as typeof fetch,
+    )
+    expect(result).toEqual({sent: false, reason: 'invalid-phone-id'})
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('rejects an invalid template name before calling Meta', async () => {
+    const fetchImpl = vi.fn()
+    const result = await notifyOwner(
+      {...cloudEnv, KAIRVEN_WA_TEMPLATE: 'bad template/name'},
+      input,
+      'req-invalid-template',
+      fetchImpl as unknown as typeof fetch,
+    )
+    expect(result).toEqual({sent: false, reason: 'invalid-template'})
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('rejects URL and template-language injection before any Meta request', async () => {
+    const fetchImpl = vi.fn()
+    const cases = [
+      {...cloudEnv, KAIRVEN_WA_NOTIFY_TO: 'https://evil.example/messages'},
+      {...cloudEnv, KAIRVEN_WA_PHONE_ID: '123456?next=https://evil.example'},
+      {...cloudEnv, KAIRVEN_WA_TEMPLATE_LANG: 'en/../../evil'},
+    ]
+    for (const env of cases) {
+      const result = await notifyOwner(env, input, 'req-hostile-config', fetchImpl as unknown as typeof fetch)
+      expect(result.sent).toBe(false)
+    }
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 

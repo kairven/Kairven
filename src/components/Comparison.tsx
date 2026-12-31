@@ -48,9 +48,8 @@ export function Comparison() {
 
         <Reveal delay={0.1}>
           <p className="mt-6 max-w-2xl font-mono text-[0.7rem] leading-relaxed text-text-muted/70">
-            Figures are aggregates from pilot deployments across dental, dermatology and home
-            services in Uttar Pradesh and Maharashtra. Your baseline is measured in the first
-            two weeks — before any automation ships.
+            These are system-level comparisons, not measured client outcomes. If you engage us,
+            your baseline and measurement window are agreed before any automation ships.
           </p>
         </Reveal>
       </div>

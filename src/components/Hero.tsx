@@ -73,7 +73,7 @@ export function Hero() {
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-volt opacity-60" />
               <span className="relative inline-flex size-1.5 rounded-full bg-volt" />
             </span>
-            <span className="telemetry-tag">Kanpur, IN — 3 build slots for Q1</span>
+            <span className="telemetry-tag">Kanpur, IN — scoped deployments</span>
           </div>
 
           <h1 className="hero-in mt-7 text-display font-medium">
@@ -86,8 +86,9 @@ export function Hero() {
 
           <p className="hero-in mt-7 max-w-xl text-[1.05rem] leading-relaxed text-text-muted">
             Kairven builds and operates the revenue operations engine behind clinics and
-            home-service businesses — AI front desk, lead ledger, search presence — so an enquiry at
-            11:40pm becomes a booking at 11:41pm, not a missed call.
+            home-service businesses — AI front desk, lead ledger, search presence. The design target
+            is a response within a minute when the configured automation and calendar are available,
+            rather than an enquiry waiting until morning.
           </p>
 
           <div className="hero-in mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">

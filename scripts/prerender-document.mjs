@@ -3,13 +3,12 @@
  *
  * WHAT THIS FIXES
  *
- * Until now every one of the ten routes returned the *same* document: the same
- * `<title>`, the same canonical, the same meta description, and an empty
- * `<div id="root">` that only filled in after JavaScript ran. A crawler sees a
- * blank page; an answer engine, which almost never executes JavaScript, sees a
- * blank page and has nothing to cite. Fixing the routing (PR #7) stopped those
- * URLs collapsing into the homepage, but a document with no content in it does
- * not rank for anything either.
+ * Before per-route prerendering, every published route returned the *same*
+ * document: the same `<title>`, the same canonical, the same meta description,
+ * and an empty `<div id="root">` that only filled in after JavaScript ran. A
+ * crawler sees a blank page; an answer engine, which almost never executes
+ * JavaScript, sees a blank page and has nothing to cite. Each route now gets its
+ * own document instead.
  *
  * So each route gets its own file: real markup, its own title, its own
  * description, its own canonical, and a `WebPage` node that says which page in
@@ -83,7 +82,7 @@ export function nameOf(doc) {
  * `WebPage` says which page this is and where it sits; the breadcrumb says how a
  * reader arrived. The organisation node is passed in rather than re-written here,
  * because the previous version referenced `${siteUrl}/#organization` without ever
- * publishing it: nine of ten documents carried a dangling `@id`, so a crawler that
+ * publishing it: the non-home documents carried a dangling `@id`, so a crawler that
  * landed on /services directly had a page and no entity to attach it to.
  *
  * What is still withheld per page: FAQ markup on pages with no FAQ, and Offer
@@ -180,8 +179,8 @@ export function composeDocument({base, doc, body, siteUrl, organization}) {
   html = setMeta(html, 'og:url', url)
   html = setMeta(html, 'og:title', doc.title)
   html = setMeta(html, 'og:description', doc.description)
-  html = setMeta(html, 'twitter:title', doc.title, {optional: true})
-  html = setMeta(html, 'twitter:description', doc.description, {optional: true})
+  html = setMeta(html, 'twitter:title', doc.title)
+  html = setMeta(html, 'twitter:description', doc.description)
 
   html = replaceOnce(html, /<div id="root"><\/div>/, `<div id="root">${body}</div>`, 'empty #root')
 
@@ -214,11 +213,19 @@ export function composeDocument({base, doc, body, siteUrl, organization}) {
  *
  * Returns problems rather than throwing so the build can report all of them at
  * once — a failing build that names one issue per run is a slow way to find out
- * you forgot the canonical on all nine pages.
+ * you forgot the canonical on a published page.
  */
 export function verifyDocument({html, doc, siteUrl}) {
   const problems = []
   const url = canonicalFor(siteUrl, doc.path)
+  const metaContent = (key) => {
+    const pattern = new RegExp(
+      `<meta\\b[^>]*?(?:property|name)\\s*=\\s*["']${escapeRe(key)}["'][^>]*>`,
+      'i',
+    )
+    const tag = pattern.exec(html)?.[0] ?? ''
+    return /content\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] ?? ''
+  }
 
   const titles = [...html.matchAll(/<title>([\s\S]*?)<\/title>/gi)].map((m) => m[1])
   if (titles.length !== 1) problems.push(`${doc.path}: ${titles.length} <title> elements`)
@@ -233,9 +240,58 @@ export function verifyDocument({html, doc, siteUrl}) {
   const description = /<meta name="description" content="([^"]*)"/.exec(html)?.[1]
   if (description !== escapeAttr(doc.description)) problems.push(`${doc.path}: description not applied`)
 
+  for (const [key, expected] of [
+    ['og:title', doc.title],
+    ['og:description', doc.description],
+    ['twitter:title', doc.title],
+    ['twitter:description', doc.description],
+  ]) {
+    if (metaContent(key) !== escapeAttr(expected)) {
+      problems.push(`${doc.path}: ${key} does not match the document metadata`)
+    }
+  }
+
   if (/\{\{[A-Z0-9_]+\}\}/.test(html)) problems.push(`${doc.path}: unresolved template token`)
   if (count(html, 'application/ld+json') !== 1) problems.push(`${doc.path}: expected exactly one JSON-LD block`)
   if (/<noscript>/.test(html)) problems.push(`${doc.path}: noscript fallback survived`)
+
+  const jsonLd = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/i.exec(html)?.[1]
+  let graph = []
+  if (jsonLd) {
+    try {
+      const parsed = JSON.parse(jsonLd)
+      graph = Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed]
+    } catch {
+      problems.push(`${doc.path}: JSON-LD is not valid JSON`)
+    }
+  }
+
+  if (doc.path !== '/') {
+    const webPage = graph.find((node) => node?.['@type'] === 'WebPage')
+    if (!webPage) problems.push(`${doc.path}: missing WebPage JSON-LD`)
+    else {
+      if (webPage.url !== url) problems.push(`${doc.path}: WebPage url does not match canonical`)
+      if (webPage.name !== doc.title) problems.push(`${doc.path}: WebPage name does not match title`)
+      if (webPage.description !== doc.description) {
+        problems.push(`${doc.path}: WebPage description does not match metadata`)
+      }
+    }
+  }
+
+  if (doc.faqs?.length) {
+    const faq = graph.find((node) => node?.['@type'] === 'FAQPage')
+    const entities = faq?.mainEntity
+    if (!Array.isArray(entities) || entities.length !== doc.faqs.length) {
+      problems.push(`${doc.path}: FAQPage does not match the visible questions`)
+    } else if (doc.faqs.some((faqItem, index) => {
+      const entity = entities[index]
+      return entity?.name !== faqItem.q || entity?.acceptedAnswer?.text !== faqItem.a
+    })) {
+      problems.push(`${doc.path}: FAQPage answer does not match the visible copy`)
+    }
+  } else if (doc.path !== '/' && graph.some((node) => node?.['@type'] === 'FAQPage')) {
+    problems.push(`${doc.path}: FAQPage exists without visible FAQs`)
+  }
 
   const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)]
   if (h1s.length !== 1) problems.push(`${doc.path}: ${h1s.length} <h1> elements, expected 1`)

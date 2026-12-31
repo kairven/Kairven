@@ -1,16 +1,36 @@
+import {readFileSync, readdirSync} from 'node:fs'
+import {join} from 'node:path'
 import type {Plugin} from 'vite'
-import {
-  CLAIMS_VERIFIED,
-  CONTACT,
-  FAQS,
-  PRICING,
-  RESULT_STORIES,
-  SERVICES,
-  SITE,
-  SOCIALS,
-  UNVERIFIED_MARKER,
-} from './src/data/content'
+import * as content from './src/data/content'
+import * as pages from './src/data/pages'
+import * as industries from './src/data/industries'
 import {ORGANIZATION_ID, offersNode, organizationNode} from './src/data/schema'
+
+const {
+  CLAIMS_VERIFIED,
+  FAQS,
+  RESULT_STORIES,
+  SITE,
+  UNVERIFIED_MARKER,
+} = content
+
+const contentClaims = Object.fromEntries(
+  Object.entries(content).filter(([key]) => key !== 'UNVERIFIED_MARKER'),
+)
+
+/** Hardcoded copy can bypass the data-module scan, so include the files that ship it. */
+function publishedSources(): Record<string, string> {
+  const files = ['index.html', 'public/404.html', 'public/llms.txt', 'src/App.tsx']
+  const collect = (directory: string) => {
+    for (const entry of readdirSync(directory, {withFileTypes: true})) {
+      const path = join(directory, entry.name)
+      if (entry.isDirectory()) collect(path)
+      else if (entry.isFile() && entry.name.endsWith('.tsx')) files.push(path)
+    }
+  }
+  collect('src/components')
+  return Object.fromEntries(files.map((file) => [file, readFileSync(file, 'utf8')]))
+}
 
 /**
  * Two jobs, one plugin:
@@ -83,7 +103,10 @@ export function buildSchema(): string {
   return escapeForScriptTag(JSON.stringify(graph))
 }
 
-export function findClaimProblems(): string[] {
+export function findClaimProblems(
+  extraClaims: Record<string, unknown> = {},
+  sources: Record<string, string> = publishedSources(),
+): string[] {
   const problems: string[] = []
 
   if (!CLAIMS_VERIFIED) {
@@ -108,7 +131,14 @@ export function findClaimProblems(): string[] {
       }
     }
   }
-  walk({FAQS, PRICING, RESULT_STORIES, SERVICES, SITE, SOCIALS, CONTACT}, '')
+  // Scan every published data module, not just the collections used by the
+  // homepage schema. The marker constant itself is excluded to avoid flagging
+  // the scanner's own sentinel. `extraClaims` is a test seam for regression
+  // fixtures; production always scans the real modules and published sources above.
+  walk({...contentClaims, ...pages, ...industries, ...extraClaims}, '')
+  for (const [file, source] of Object.entries(sources)) {
+    if (source.includes(UNVERIFIED_MARKER)) problems.push(`Unverified claim marker at ${file}`)
+  }
 
   RESULT_STORIES.forEach((story, i) => {
     if (!story.permissionOnFile) {
@@ -144,7 +174,7 @@ export function schemaPlugin(): Plugin {
           'Production build blocked: unverified marketing claims.',
           ...problems.map((p) => `  • ${p}`),
           '',
-          'Fix the copy in src/data/content.ts, or add the verified facts, then rebuild.',
+          'Fix the flagged copy in the data modules or published components, or add verified facts, then rebuild.',
           'See README → "Claims policy".',
           '',
         ].join('\n'),

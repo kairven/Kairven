@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Prerender the ten routes into ten documents.
+ * Prerender the 14 routes into 14 documents.
  *
  *   npm run build            # vite build, then this
  *   node scripts/prerender.mjs
@@ -10,7 +10,7 @@
  * `scripts/prerender-ssr.tsx` is bundled for Node, then rendered once per route
  * with a jsdom `window` installed in the global scope at that route's URL — the
  * app reads `window.location.pathname`, so the URL *is* the routing decision, and
- * there is only ever one renderer to keep honest.
+ * there is only one renderer to keep honest.
  *
  * The head is composed separately (`prerender-document.mjs`) from
  * `src/data/pages.ts`, because `<title>`, canonical, description and JSON-LD are
@@ -19,8 +19,8 @@
  * WHAT THIS REPLACED
  *
  * The first version of this script booted the built bundle in jsdom and
- * snapshotted `#root`. It worked, and it produced markup that failed hydration on
- * nine of ten routes: a snapshot is the DOM *after* effects, and hydration
+ * snapshotted `#root`. It worked, and it produced markup that failed hydration
+ * on multiple routes: a snapshot is the DOM *after* effects, and hydration
  * compares against the tree *before* them. Reveal classes, an animation's inline
  * styles, a JS-assigned `tabindex` — each one is a mismatch, and React's answer to
  * a mismatch is to discard the prerendered document in the browser. Server
@@ -92,7 +92,7 @@ await build({
 const {DOCUMENTS, SITE, organizationNode} = await import(pathToFileURL(join(WORK, 'data.mjs')).href)
 
 // The entity node the homepage publishes, reused verbatim on every other route so
-// nine documents stop pointing at an `@id` they never define. Built once, here.
+// no document points at an `@id` it never defines. Built once, here.
 const organization = organizationNode()
 
 // The module scope needs a window before the app is imported: GSAP's plugin

@@ -20,17 +20,21 @@ const ENDPOINT = '/api/route-to-whatsapp'
  * Client half of the diagnostic.
  *
  * Posts to a same-origin serverless function and follows the redirect URL it
- * hands back. The phone number is never present in this bundle — only the
- * endpoint path.
+ * hands back. The diagnostic API request contains the endpoint path and form
+ * payload; public contact links may still contain the published business number.
  */
 export async function requestAuditRoute(
   payload: AuditPayload,
   signal?: AbortSignal,
+  idempotencyKey?: string,
 ): Promise<AuditResult> {
   try {
     const res = await fetch(ENDPOINT, {
       method: 'POST',
-      headers: {'content-type': 'application/json'},
+      headers: {
+        'content-type': 'application/json',
+        ...(idempotencyKey ? {'idempotency-key': idempotencyKey} : {}),
+      },
       body: JSON.stringify(payload),
       signal,
     })

@@ -1,18 +1,19 @@
 # Kairven
 
 The revenue operations engine for growing businesses: an AI front desk, one lead
-ledger and a search presence that clinics, diagnostics labs and home-service
-operators actually run on — so an enquiry at 11:40pm becomes a booking at 11:41pm.
+ledger and a search presence for clinics, diagnostics labs and home-service
+operators. The first-response target applies when the configured automation and
+calendar are available.
 
 This repository is the marketing site **and** the one server-side endpoint that
 matters: `/api/route-to-whatsapp`, which takes the diagnostic and hands back a
 WhatsApp deep link. The public business line (+91 73989 48772) is published on
 purpose — the front desk answering it is the demonstration — while the deep link
-is still assembled server-side so the number can be rotated, and the form cannot
-be used as a free spam relay.
+is still assembled server-side so the number can be rotated, and the abuse controls
+reduce casual relay use.
 
 React 18 · TypeScript · Vite 5 · Tailwind 4 · GSAP + Lenis · OGL WebGL hero ·
-Cloudflare Pages Functions.
+Cloudflare Worker and Pages adapters.
 
 ---
 
@@ -65,11 +66,9 @@ system, see it running, check the stack, then price it.
 | 08 | Origin | `Origin.tsx` | Who builds it, and the evidence policy. |
 | 09 | FAQ | `Faq.tsx` | Objections, as native `<details>`, mirrored in JSON-LD. |
 
-Nine further routes exist because the domain already served them: `/services` (stack +
-comparison), `/pricing`, `/work` (six live deployments), `/about`, `/audit` (the scorecard
-as a page), `/contact` (Calendly, phone, WhatsApp, MSME registration) and `/faq`, plus
-`/privacy` and `/terms`. They share one shell (`src/components/Page.tsx`), one header
-pattern and the same footer, so they cost a fraction of a separate site.
+The published manifest contains 14 routes, including the industry documents and the two legal
+pages. The content routes use the shared page shell, header pattern and footer; the legal pages
+reuse the same navigation and footer. `DOCUMENTS`/`SITE_PATHS` are the source of truth.
 
 ### Three rules enforced by tests, not intentions
 
@@ -142,10 +141,10 @@ Web-standard code; everything else is a shim.
 | File | Runtime |
 | --- | --- |
 | `server/whatsapp.ts` | The only implementation (Request → Response) |
-| `src/worker.ts` | **Cloudflare Worker** — the production entry: `/api/route-to-whatsapp` plus the SPA fallback |
+| `src/worker.ts` | Optional standalone Worker adapter — shared API handler plus known-document retry |
 | `functions/api/route-to-whatsapp.ts` | Cloudflare Pages adapter (same core) |
-| `functions/_middleware.ts` | **Canonical host + SPA fallback** — 301/308 `www` → apex, and the shell for an unknown document path. Calls `next()` first so real assets keep their `_headers`. |
-| `scripts/prerender.mjs` | **Ten routes → ten documents.** Renders the app with `renderToString` per route, rewrites the head, writes `dist/<route>/index.html`. Runs as the last step of `npm run build`. |
+| `functions/_middleware.ts` | Canonical-host logic + API-safe pass-through; no document shell synthesis |
+| `scripts/prerender.mjs` | **14 routes → 14 documents.** Renders the app with `renderToString` per route, rewrites the head, writes `dist/<route>.html`. Runs as the last step of `npm run build`. |
 | `scripts/prerender-ssr.tsx` | The prerender entry point — the app, rendered without a browser. |
 | `scripts/prerender-document.mjs` | The pure half: head composition, per-page JSON-LD, and the checks every document must pass. |
 | `src/data/pages.ts` | Per-route `<title>` and description (unique, one place) plus the `PAGE_META` headers the components render. |
@@ -154,15 +153,10 @@ Web-standard code; everything else is a shim.
 | `api/route-to-whatsapp.ts` | Vercel / Netlify adapter (portability) |
 | `vite.audit-plugin.ts` | Dev + preview middleware |
 
-> **Why there is a Worker entry.** The Cloudflare service this repository is
-> connected to (`Workers Builds: kairven`) is a Worker with static assets, not a
-> Pages project. A Worker deploy needs `main` and an assets directory; with only
-> the Pages-style `pages_build_output_dir` in the config it failed with
-> *"Missing entry-point to Worker script or to assets directory"* even though
-> `dist/` had built fine. `src/worker.ts` is that entry, and it exists so the
-> fallback can be explicit: an unknown `/api/*` path returns JSON 404, never the
-> SPA shell — returning HTML where the browser expects JSON is the silent
-> lead-loss bug this codebase has now fixed twice.
+> **Deployment boundary:** the repository contains both a standalone Worker adapter and a
+> Cloudflare Pages adapter. They share `server/whatsapp.ts`, but a local build or test does not
+> establish which target owns `kairvenhq.com`. Confirm the owning project, routes and secrets
+> before deploying; neither adapter is live-production evidence on its own.
 
 ### Configuration
 
@@ -170,6 +164,7 @@ Web-standard code; everything else is a shim.
 | --- | --- | --- |
 | `KAIRVEN_WHATSAPP_NUMBER` | yes | Digits only, with country code. The destination. |
 | `KAIRVEN_ALLOWED_ORIGINS` | no | Extra origins allowed to POST, comma separated |
+| `KAIRVEN_TRUST_PROXY_HEADERS` | no | Opt in to `X-Real-IP`/`X-Forwarded-For` only behind a known trusted proxy; Cloudflare’s edge IP is preferred |
 | `KAIRVEN_WA_TOKEN` | no | Meta Cloud API token (owner notifications) |
 | `KAIRVEN_WA_PHONE_ID` | no | Cloud API phone number ID |
 | `KAIRVEN_WA_TEMPLATE` | no | Pre-approved template name — required with the two above |
@@ -177,25 +172,18 @@ Web-standard code; everything else is a shim.
 | `KAIRVEN_WA_NOTIFY_TO` | no | Override the notification destination |
 
 ```bash
-npx wrangler secret put KAIRVEN_WHATSAPP_NUMBER     # Worker (production)
+# Use the command for the explicitly confirmed target, not by default:
+npx wrangler secret put KAIRVEN_WHATSAPP_NUMBER                 # optional Worker
+npx wrangler pages secret put KAIRVEN_WHATSAPP_NUMBER --project-name kairven  # Pages
 ```
 
-**Production is the Pages project, and it has its own copy of these variables.** Functions read
-`env.KAIRVEN_WHATSAPP_NUMBER` from the Pages project (`kairven`), not from the Worker — and the
-endpoint degrades loudly rather than silently: with the variable unset it logs
-`KAIRVEN_WHATSAPP_NUMBER is not configured` and returns `503 {"error":"Routing is not configured yet."}`,
-so the visitor's diagnostic stops with a visible error instead of a link to nowhere.
+The repository contains both configurations. Confirm the owning project and its secret in the
+target environment before deploying; a successful build or CI run does not prove the live route,
+host redirect or secret configuration. Do not delete either configuration based on this document.
 
-Before deleting the legacy `kairven` Worker (the deployment that serves nothing — no routes, no
-custom domain), confirm the Pages copy exists:
-
-```bash
-npx wrangler pages secret list --project-name kairven     # must list KAIRVEN_WHATSAPP_NUMBER
-```
-
-Set it first if it is missing. Deleting the Worker with the Pages variable unset is how the
-diagnostic form becomes a 503 in production while every test stays green — nothing in this
-repository can see the difference.
+The endpoint degrades loudly rather than silently when routing is not configured: it logs the
+missing/invalid setting and returns `503 {"error":"Routing is not configured yet."}`, so the
+visitor sees a visible error instead of a link to nowhere.
 
 Never prefix these with `VITE_` — that inlines them into the client bundle at
 build time and undoes the entire point.
@@ -218,46 +206,37 @@ design actually buys:
   not a redeploy;
 - the published number can be swapped for a tracking number without a rebuild;
 - no silent third-party traffic — the browser only ever talks to our own origin;
-- abuse controls: origin check, honeypot, per-IP rate limit, 8 KB body cap.
+- abuse controls: replay/`Early-Data` rejection, exact Origin plus fetch-metadata
+  checks, JSON media-type enforcement, honeypot gating, an incremental 8 KiB
+  UTF-8 body cap, per-IP rate limiting, and optional keyed duplicate suppression.
 
 The Origin check is CSRF defence, not authentication — it is trivially spoofed by
-`curl`, which is why rate limiting exists alongside it. Counters are held in
-module memory, so they are per-isolate and best-effort; if the endpoint ever
-attracts real abuse, move the counter to a Durable Object or KV. There is a test
-for every one of these paths in `tests/whatsapp.test.ts`.
+`curl`, which is why rate limiting exists alongside it. Rate-limit buckets and
+the bounded idempotency response cache are held in module memory, so they are
+per-isolate and best-effort. The cache has a 10-minute TTL and 1,000-entry cap;
+it is not a durable exactly-once store. Use a Durable Object or another shared
+store if cross-isolate exactly-once delivery becomes a hard requirement. The
+WAF `http_ratelimit` rule still needs dashboard inspection. Regression coverage
+is in `tests/whatsapp.test.ts` and `tests/audit-request.test.ts`.
 
 ---
 
-## Deploy (Cloudflare Worker → kairvenhq.com)
+## Deploy (confirm the active target first)
 
-The production domain is **kairvenhq.com**, and it already had ten indexed URLs before this
-build existed. Every one of them is a real route (`src/data/content.ts` → `PAGE_ROUTES`,
-`public/_redirects`, `public/sitemap.xml`), because replacing them with a one-page site
-would have turned `/services`, `/pricing` and `/audit` into soft-404s. The full step-by-step,
-including preflight DNS checks and rollback, is in
-[`docs/domain-cutover.md`](docs/domain-cutover.md).
+The production domain is **kairvenhq.com**. The build publishes 14 routes from `DOCUMENTS`,
+`SITE_PATHS` and `public/sitemap.xml`, each with its own prerendered document. Unknown paths must
+remain real 404s rather than receiving the homepage; that live behavior still needs a post-deploy
+probe. The full step-by-step, including preflight DNS checks and rollback, is in
+[`docs/domain-cutover.md`](docs/domain-cutover.md). This audit did not merge, push or deploy anything.
 
-```bash
-npm run deploy        # builds, asserts the release contract, then wrangler deploy
-```
+The repository contains two deployment configurations:
 
-That is the whole command, and it is also what the connected Cloudflare build
-should run. It reads `wrangler.toml`: entry `src/worker.ts`, assets `./dist`,
-binding `ASSETS`. Run it **from the repository root**.
+- `npm run deploy` uses `wrangler.toml` for the optional standalone Worker adapter.
+- `npm run deploy:pages` uses `wrangler.pages.toml` for a Pages deployment.
 
-`npm run deploy` first runs `npm run assert:release`, which refuses to publish a
-build whose canonical, `og:url`, sitemap and `robots.txt` do not name the domain
-it is being served from (`PRODUCTION_URL`) or whose document carries no commit
-stamp. That gate exists because a build from a pre-cutover branch is internally
-consistent and uploads cleanly — it would simply repoint ten indexed URLs at a
-host that does not answer, and nothing in the upload would complain.
-
-If `kairvenhq.com` turns out to sit on a **Pages** project instead, the same
-build deploys there with the Pages config:
-
-```bash
-npm run deploy:pages   # assert:release && wrangler pages deploy dist --config wrangler.pages.toml
-```
+Confirm which project owns the custom domain before running either command. Both deploy commands
+run the release assertions; a local build or successful CI run is not proof of the live 404,
+host-redirect or secret configuration.
 
 ### The workflow will not lie to you
 
@@ -282,8 +261,8 @@ failed at both:
    | homepage 200 | the site being down entirely |
    | `<meta name="kairven-build">` equals the short SHA just pushed | an edge cache still serving the previous release |
    | served document's `mailto:` matches the built one | a stale or partially uploaded deploy |
-   | `GET /api/route-to-whatsapp` → **405** | the Worker entry not receiving API traffic — the form getting HTML instead of a `wa.me` link, with no error anywhere |
-   | every URL in the built sitemap → **200** | a route dropped in the deploy — the seven URLs the domain already ranked for becoming 404s |
+   | `GET /api/route-to-whatsapp` → **405** | the API route not receiving traffic — the form getting HTML instead of a `wa.me` link, with no error anywhere |
+   | every URL in the built sitemap → **200** | a route dropped in the deploy — a published route becoming a 404 |
 
 ### Verifying by hand
 
@@ -324,10 +303,14 @@ To publish a real result: get written permission, add the entry to
 `/privacy` and `/terms` are real, linkable URLs rendered by `src/App.tsx` from
 `src/components/Legal.tsx`. The notice describes what this codebase actually
 does: three contact fields, a source tag, the four scorecard answers and the
-resulting 0–100 score when the visitor runs them, an IP held briefly for rate
-limiting, no cookies from the diagnostic endpoint, Google Tag Manager (including
-any cookies or usage data set by its configured tags), delivery via WhatsApp,
-hosting on Cloudflare, 24-month retention, and an email channel for data requests.
+resulting 0–100 score when the visitor runs them, in-memory per-isolate rate-limit
+buckets, the bounded 10-minute idempotency response cache, no cookies from the
+diagnostic endpoint, Google Tag Manager (including any cookies or usage data set
+by its configured tags), delivery via WhatsApp (including optional owner
+notification and deep-link diagnostic data), the configured hosting provider’s
+terms, and an email channel for data requests. The notice remains a draft pending
+counsel review; it does not assert a verified consent gate or a fixed retention
+period for provider-hosted conversations.
 
 It is written for **four regimes at once**, because the business sells into
 India, the UK, the EU, the Gulf, Australia and North America: the DPDP Act 2023
@@ -356,7 +339,7 @@ reviewed by a lawyer.
 - **Every route is prerendered** — `scripts/prerender.mjs` server-renders the app
   per route and writes the markup into each document, so the pitch, the plans with
   prices and the contact route are in the HTML rather than behind JavaScript. The
-  smoke test hydrates all ten documents and fails on any mismatch. The `<noscript>` fallback is gone: it was homepage copy under every
+  smoke test hydrates all 14 documents and fails on any mismatch. The `<noscript>` fallback is gone: it was homepage copy under every
   title, and the rendered markup replaces it. `src/main.tsx` hydrates what is
   already there instead of re-rendering it.
 - `sitemap.xml`, `robots.txt`, canonical URL, OG/Twitter cards and a real

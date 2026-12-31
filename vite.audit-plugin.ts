@@ -1,4 +1,5 @@
 import type {IncomingMessage, ServerResponse} from 'node:http'
+import {Readable} from 'node:stream'
 import {loadEnv, type Connect, type Plugin} from 'vite'
 import {handleAuditPost, methodNotAllowed, type Env, type WaitUntilCtx} from './server/whatsapp'
 
@@ -22,10 +23,15 @@ import {handleAuditPost, methodNotAllowed, type Env, type WaitUntilCtx} from './
 
 const ENDPOINT = '/api/route-to-whatsapp'
 
-async function readBody(req: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = []
-  for await (const chunk of req) chunks.push(chunk as Buffer)
-  return Buffer.concat(chunks).toString('utf8')
+type NodeRequestInit = RequestInit & {duplex: 'half'}
+
+/**
+ * Keep the Node request as a Web stream. Buffering it here would bypass the
+ * shared handler's incremental 8 KiB limit and let a preview request allocate
+ * without bound before JSON parsing starts.
+ */
+function requestBody(req: IncomingMessage): ReadableStream<Uint8Array> {
+  return Readable.toWeb(req) as ReadableStream<Uint8Array>
 }
 
 function headersFrom(req: IncomingMessage): Headers {
@@ -50,6 +56,7 @@ function envFromSources(): Env {
     KAIRVEN_WA_TEMPLATE: pick('KAIRVEN_WA_TEMPLATE'),
     KAIRVEN_WA_TEMPLATE_LANG: pick('KAIRVEN_WA_TEMPLATE_LANG'),
     KAIRVEN_ALLOWED_ORIGINS: pick('KAIRVEN_ALLOWED_ORIGINS'),
+    KAIRVEN_TRUST_PROXY_HEADERS: pick('KAIRVEN_TRUST_PROXY_HEADERS'),
   }
 }
 
@@ -75,11 +82,15 @@ const middleware: Connect.NextHandleFunction = async (req, res: ServerResponse, 
     return
   }
 
-  const request = new Request(`http://${host}${rawUrl}`, {
+  const init: NodeRequestInit = {
     method: 'POST',
     headers: headersFrom(req),
-    body: await readBody(req),
-  })
+    body: requestBody(req),
+    // Node's Request implementation requires this for streamed bodies. It is
+    // ignored by standards-compliant runtimes that already support them.
+    duplex: 'half',
+  }
+  const request = new Request(`http://${host}${rawUrl}`, init)
 
   const ctx: WaitUntilCtx = {waitUntil: (promise) => void promise.catch(() => {})}
   const response = await handleAuditPost(request, envFromSources(), ctx)
