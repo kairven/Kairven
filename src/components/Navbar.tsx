@@ -171,21 +171,13 @@ export function Navbar() {
 
 export function Logo({className}: {className?: string}) {
   return (
-    <svg
-      viewBox="0 0 28 28"
-      className={cn('size-[22px]', className)}
-      fill="none"
+    <img
+      src="/kairven-logo.png"
+      alt=""
+      width={28}
+      height={28}
+      className={cn('size-[22px] rounded-[6px] object-cover', className)}
       aria-hidden="true"
-    >
-      <rect x="0.75" y="0.75" width="26.5" height="26.5" rx="7.5" stroke="rgba(255,255,255,0.16)" />
-      <path d="M9 8.5v11" stroke="#D4FF00" strokeWidth="1.8" strokeLinecap="round" />
-      <path
-        d="M19.2 8.5 12.1 15.2l7.3 6.3"
-        stroke="#F5F5F2"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    />
   )
 }
