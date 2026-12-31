@@ -84,6 +84,8 @@ const text = () => root?.textContent ?? ''
 check('#root has children', !!root && root.children.length > 0)
 check('hero h1 rendered', /front desk/i.test(text()))
 check('nav rendered', !!doc.querySelector('header nav'))
+check('shared logo uses the published PNG', !!doc.querySelector('header img[src="/kairven-logo.png"]'))
+check('logo asset ships in dist', existsSync('dist/kairven-logo.png'))
 check('signal section', !!doc.getElementById('system'))
 check('main landmark present', !!doc.querySelector('main#main'))
 check('skip link targets #main', doc.querySelector('a[href="#main"]') !== null)
